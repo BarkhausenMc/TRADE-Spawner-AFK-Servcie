@@ -148,7 +148,10 @@ export async function handleTicketModalSubmit(interaction) {
 
     const ingameName = interaction.fields.getTextInputValue(INGAME_NAME_INPUT_ID).trim();
     const amountRaw = interaction.fields.getTextInputValue(AMOUNT_INPUT_ID).trim();
-    const selected = interaction.fields.getSelectMenuValues(TICKET_SELECT_ID)[0];
+        const selected =
+      typeof interaction.fields.getSelectMenuValues === "function"
+        ? interaction.fields.getSelectMenuValues(TICKET_SELECT_ID)[0]
+        : (interaction.fields.getField(TICKET_SELECT_ID)?.values?.[0] ?? null);
 
     const amount = Number.parseInt(amountRaw, 10);
     if (!selected) {
