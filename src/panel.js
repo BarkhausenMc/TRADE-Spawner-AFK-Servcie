@@ -59,7 +59,7 @@ export function buildPanelComponents() {
 
   container.addSectionComponents(
     new SectionBuilder()
-      .setTextDisplay(
+      .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
           "**AFK-Ticket eröffnen**\nKlicke auf den Button, gib deinen Ingame-Namen, die Spawner-Art und die Anzahl an – wir kümmern uns um den Rest."
         )
