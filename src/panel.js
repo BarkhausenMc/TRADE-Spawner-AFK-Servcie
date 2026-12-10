@@ -64,7 +64,7 @@ export function buildPanelComponents() {
           "**AFK-Ticket eröffnen**\nKlicke auf den Button, gib deinen Ingame-Namen, die Spawner-Art und die Anzahl an – wir kümmern uns um den Rest."
         )
       )
-      .addActionRowComponents(
+      .setPrimaryAccessoryComponent(
         new ActionRowBuilder().addComponents(
           new ButtonBuilder().setCustomId(AFK_TICKET_BUTTON_ID).setLabel("AFK-Ticket öffnen").setStyle(ButtonStyle.Primary).setEmoji("🛏️")
         )
