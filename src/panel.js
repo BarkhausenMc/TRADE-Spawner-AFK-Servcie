@@ -1,17 +1,24 @@
-import {
-  ContainerBuilder,
-  TextDisplayBuilder,
-  SeparatorBuilder,
-  SectionBuilder,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  MessageFlags
-} from "discord.js";
+import { MessageFlags } from "discord.js";
 import { getSplit, getHoursPerDay, listSpawners, getPanelChannelId, getPanelMessageId } from "./db.js";
 import { calculateEarnings, formatMoney } from "./context.js";
 
 export const AFK_TICKET_BUTTON_ID = "spawner_afk_open_ticket";
+
+function textDisplay(content) {
+  return { type: 10, content };
+}
+
+function separator() {
+  return { type: 14 };
+}
+
+function sectionWithButton(content, button) {
+  return { type: 9, components: [textDisplay(content)], accessory: button };
+}
+
+function primaryButton(customId, label, emojiName) {
+  return { type: 2, style: 1, label, custom_id: customId, emoji: { name: emojiName } };
+}
 
 function buildSpawnerLines(spawners, split, hoursPerDay) {
   if (spawners.length === 0) {
@@ -34,44 +41,26 @@ export function buildPanelComponents() {
   const hoursPerDay = getHoursPerDay();
   const spawners = listSpawners();
 
-  const container = new ContainerBuilder();
-
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent("## Spawner-AFK-Service\nDu hast Spawner, aber keine Zeit, sie abzubauen? Unser Team bedient deine Spawner rund um die Uhr und du erhältst deinen Anteil, ohne selbst online sein zu müssen.")
-  );
-
-  container.addSeparatorComponents(new SeparatorBuilder());
-
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      `**Gewinnsplit**\n> Kunde: **${split.customer} %** · Team: **${split.team} %**\n\n` +
-      `**Berechnungsgrundlage**\n> ${hoursPerDay} Stunden pro Tag`
-    )
-  );
-
-  container.addSeparatorComponents(new SeparatorBuilder());
-
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(`### Verdienst pro Spawner\n${buildSpawnerLines(spawners, split, hoursPerDay)}`)
-  );
-
-  container.addSeparatorComponents(new SeparatorBuilder());
-
-  container.addSectionComponents(
-    new SectionBuilder()
-      .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          "**AFK-Ticket eröffnen**\nKlicke auf den Button, gib deinen Ingame-Namen, die Spawner-Art und die Anzahl an – wir kümmern uns um den Rest."
-        )
+  return {
+    type: 17,
+    components: [
+      textDisplay(
+        "## Spawner-AFK-Service\nDu hast Spawner, aber keine Zeit, sie abzubauen? Unser Team bedient deine Spawner rund um die Uhr und du erhältst deinen Anteil, ohne selbst online sein zu müssen."
+      ),
+      separator(),
+      textDisplay(
+        `**Gewinnsplit**\n> Kunde: **${split.customer} %** · Team: **${split.team} %**\n\n` +
+          `**Berechnungsgrundlage**\n> ${hoursPerDay} Stunden pro Tag`
+      ),
+      separator(),
+      textDisplay(`### Verdienst pro Spawner\n${buildSpawnerLines(spawners, split, hoursPerDay)}`),
+      separator(),
+      sectionWithButton(
+        "**AFK-Ticket eröffnen**\nKlicke auf den Button, gib deinen Ingame-Namen, die Spawner-Art und die Anzahl an – wir kümmern uns um den Rest.",
+        primaryButton(AFK_TICKET_BUTTON_ID, "AFK-Ticket öffnen", "🛏️")
       )
-      .setPrimaryAccessoryComponent(
-        new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId(AFK_TICKET_BUTTON_ID).setLabel("AFK-Ticket öffnen").setStyle(ButtonStyle.Primary).setEmoji("🛏️")
-        )
-      )
-  );
-
-  return container;
+    ]
+  };
 }
 
 export function getPanelMessagePayload() {

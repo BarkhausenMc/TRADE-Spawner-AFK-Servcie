@@ -4,12 +4,6 @@ import {
   TextInputBuilder,
   TextInputStyle,
   StringSelectMenuBuilder,
-  ContainerBuilder,
-  TextDisplayBuilder,
-  SeparatorBuilder,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
   MessageFlags
 } from "discord.js";
 import {
@@ -80,8 +74,8 @@ export async function handleOpenTicketButton(interaction) {
       .setRequired(true)
       .addOptions(
         spawners.map((s) => ({
-          label: s.name,
-          description: `Umsatz: ${formatMoney(s.revenuePerHour)} pro Stunde`,
+          label: s.name.slice(0, 100),
+          description: `Umsatz: ${formatMoney(s.revenuePerHour)} pro Stunde`.slice(0, 100),
           value: s.name
         }))
       );
@@ -96,7 +90,19 @@ export async function handleOpenTicketButton(interaction) {
   }
 }
 
-function buildTicketContainer(ticket) {
+function textDisplay(content) {
+  return { type: 10, content };
+}
+
+function separator() {
+  return { type: 14 };
+}
+
+function actionRow(components) {
+  return { type: 1, components };
+}
+
+function buildTicketComponents(ticket) {
   const claimed = ticket.status === "claimed";
   const hoursPerDay = getHoursPerDay();
 
@@ -104,35 +110,28 @@ function buildTicketContainer(ticket) {
     ? `📌 **Geclaimt** von <@${ticket.claimed_by}>`
     : "🔓 **Offen** – wartet auf ein Team-Mitglied";
 
-  const container = new ContainerBuilder();
+  const buttons = actionRow([
+    { type: 2, style: 3, label: "Claimen", custom_id: CLAIM_BUTTON_ID, emoji: { name: "✅" } },
+    { type: 2, style: 4, label: "Schließen", custom_id: CLOSE_BUTTON_ID, emoji: { name: "🔒" } }
+  ]);
 
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(`## AFK-Ticket — ${ticket.spawner_name}\n${statusLine}`)
-  );
-
-  container.addSeparatorComponents(new SeparatorBuilder());
-
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      `**Kunde:** <@${ticket.customer_id}> (\`${ticket.customer_id}\`)\n` +
-      `**Ingame-Name:** \`${ticket.ingame_name}\`\n` +
-      `**Spawner-Art:** ${ticket.spawner_name} · **Anzahl:** ${ticket.amount}\n\n` +
-      `**Angewandter Split:** ${getSplitForTicket(ticket)}\n\n` +
-      `**Verdienst pro Stunde**\n> Kunde: ${formatMoney(ticket.customer_share)} · Team: ${formatMoney(ticket.team_share)}\n\n` +
-      `**Verdienst pro Tag**\n> Kunde: ${formatMoney(ticket.customer_share * hoursPerDay)} · Team: ${formatMoney(ticket.team_share * hoursPerDay)}`
-    )
-  );
-
-  container.addSeparatorComponents(new SeparatorBuilder());
-
-  container.addActionRowComponents(
-    new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(CLAIM_BUTTON_ID).setLabel("Claimen").setStyle(ButtonStyle.Success).setEmoji("✅"),
-      new ButtonBuilder().setCustomId(CLOSE_BUTTON_ID).setLabel("Schließen").setStyle(ButtonStyle.Danger).setEmoji("🔒")
-    )
-  );
-
-  return container;
+  return {
+    type: 17,
+    components: [
+      textDisplay(`## AFK-Ticket — ${ticket.spawner_name}\n${statusLine}`),
+      separator(),
+      textDisplay(
+        `**Kunde:** <@${ticket.customer_id}> (\`${ticket.customer_id}\`)\n` +
+          `**Ingame-Name:** \`${ticket.ingame_name}\`\n` +
+          `**Spawner-Art:** ${ticket.spawner_name} · **Anzahl:** ${ticket.amount}\n\n` +
+          `**Angewandter Split:** ${getSplitForTicket(ticket)}\n\n` +
+          `**Verdienst pro Stunde**\n> Kunde: ${formatMoney(ticket.customer_share)} · Team: ${formatMoney(ticket.team_share)}\n\n` +
+          `**Verdienst pro Tag**\n> Kunde: ${formatMoney(ticket.customer_share * hoursPerDay)} · Team: ${formatMoney(ticket.team_share * hoursPerDay)}`
+      ),
+      separator(),
+      buttons
+    ]
+  };
 }
 
 function getSplitForTicket(ticket) {
@@ -183,7 +182,7 @@ export async function handleTicketModalSubmit(interaction) {
     }
 
     const thread = await channel.threads.create({
-      name: `AFK · ${ingameName} · ${spawner.name}`,
+      name: `AFK · ${ingameName} · ${spawner.name}`.slice(0, 100),
       autoArchiveDuration: 1440,
       type: 12,
       invitable: false,
@@ -215,7 +214,7 @@ export async function handleTicketModalSubmit(interaction) {
 
     await thread.send({
       flags: MessageFlags.IsComponentsV2,
-      components: [buildTicketContainer(ticket)],
+      components: [buildTicketComponents(ticket)],
       content: `<@${interaction.user.id}>`
     });
 
@@ -259,7 +258,7 @@ export async function handleClaimButton(interaction) {
     const updated = claimTicket(thread.id, interaction.user.id);
     await interaction.message.edit({
       flags: MessageFlags.IsComponentsV2,
-      components: [buildTicketContainer(updated)]
+      components: [buildTicketComponents(updated)]
     });
     await interaction.reply({ content: `Du hast dieses Ticket geclaimt. <@${ticket.customer_id}>`, flags: MessageFlags.Ephemeral });
   } catch (error) {
