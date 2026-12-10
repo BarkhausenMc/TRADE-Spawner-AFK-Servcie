@@ -1,11 +1,6 @@
 import {
   SlashCommandBuilder,
-  PermissionFlagsBits,
-  ChannelType,
-  MessageFlags,
-  ContainerBuilder,
-  TextDisplayBuilder,
-  SeparatorBuilder
+  MessageFlags
 } from "discord.js";
 import {
   setSplit,
@@ -17,8 +12,9 @@ import {
   upsertSpawner,
   removeSpawner,
   setPanelMessageId,
-  getHistory,
-  getSetting
+  getPanelMessageId,
+  getPanelChannelId,
+  getHistory
 } from "./db.js";
 import { isTeamMember, formatMoney, TEAM_ROLE_IDS } from "./context.js";
 import { getPanelMessagePayload, updatePanel } from "./panel.js";
@@ -32,7 +28,7 @@ export const slashCommands = [
     .setName(SETUP_COMMAND)
     .setDescription("Postet oder aktualisiert das AFK-Panel")
     .addChannelOption((option) =>
-      option.setName("kanal").setDescription("Kanal für das Panel").addChannelTypes(ChannelType.GuildText).setRequired(true)
+      option.setName("kanal").setDescription("Kanal für das Panel").addChannelTypes(0).setRequired(true)
     ),
   new SlashCommandBuilder()
     .setName(CONFIG_COMMAND)
@@ -86,8 +82,8 @@ export function handleSetupCommand(interaction) {
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    const existingMessageId = getSetting("panel_message_id", null);
-    const existingChannelId = getSetting("panel_channel_id", null);
+    const existingMessageId = getPanelMessageId();
+    const existingChannelId = getPanelChannelId();
 
     if (existingMessageId && existingChannelId === channel.id) {
       const ok = await updatePanel(interaction.client);
@@ -189,29 +185,50 @@ async function _subRevenue(interaction) {
   await updatePanel(interaction.client);
 }
 
-async function _subShow(interaction) {
+function textDisplay(content) {
+  return { type: 10, content };
+}
+
+function _subShowComponents() {
   const split = getSplit();
   const hours = getHoursPerDay();
   const spawners = listSpawners();
-  const panelId = getSetting("panel_message_id", null);
-  const panelChannel = getSetting("panel_channel_id", null);
+  const panelId = getPanelMessageId();
+  const panelChannel = getPanelChannelId();
   const spawnerLines =
     spawners.length === 0
       ? "> Keine hinterlegt"
       : spawners.map((s) => `> **${s.name}** — ${formatMoney(s.revenuePerHour)}/h`).join("\n");
 
-  const container = new ContainerBuilder();
-  container.addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      "## Aktuelle AFK-Konfiguration\n" +
-      `**Gewinnsplit:** Kunde ${split.customer} % · Team ${split.team} %\n` +
-      `**Berechnungsgrundlage:** ${hours} Stunden/Tag\n` +
-      `**Panel:** ${panelId && panelChannel ? `<#${panelChannel}> (\`${panelId}\`)` : "noch nicht eingerichtet"}\n\n` +
-      `**Spawner-Arten:**\n${spawnerLines}\n\n` +
-      `**Team-Rollen:** ${TEAM_ROLE_IDS.map((id) => `<@&${id}>`).join(", ") || "nicht konfiguriert"}`
-    )
-  );
-  await interaction.reply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2, components: [container] });
+  return [
+    {
+      type: 17,
+      components: [
+        textDisplay(
+          "## Aktuelle AFK-Konfiguration\n" +
+            `**Gewinnsplit:** Kunde ${split.customer} % · Team ${split.team} %\n` +
+            `**Berechnungsgrundlage:** ${hours} Stunden/Tag\n` +
+            `**Panel:** ${panelId && panelChannel ? `<#${panelChannel}> (\`${panelId}\`)` : "noch nicht eingerichtet"}\n\n` +
+            `**Spawner-Arten:**\n${spawnerLines}\n\n` +
+            `**Team-Rollen:** ${TEAM_ROLE_IDS.map((id) => `<@&${id}>`).join(", ") || "nicht konfiguriert"}`
+        )
+      ]
+    }
+  ];
+}
+
+async function _subShow(interaction) {
+  await interaction.reply({
+    flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
+    components: _subShowComponents()
+  });
+}
+
+function getSplitForTicket(ticket) {
+  const total = ticket.customer_share + ticket.team_share;
+  if (total <= 0) return "unbekannt";
+  const customerPct = Math.round((ticket.customer_share / total) * 100);
+  return `Kunde ${customerPct} % · Team ${100 - customerPct} %`;
 }
 
 async function _subHistory(interaction) {
@@ -239,16 +256,10 @@ async function _subHistory(interaction) {
     })
     .join("\n\n");
 
-  const container = new ContainerBuilder();
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## AFK-Ticket-Historie\n${lines}`));
-  await interaction.reply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2, components: [container] });
-}
-
-function getSplitForTicket(ticket) {
-  const total = ticket.customer_share + ticket.team_share;
-  if (total <= 0) return "unbekannt";
-  const customerPct = Math.round((ticket.customer_share / total) * 100);
-  return `Kunde ${customerPct} % · Team ${100 - customerPct} %`;
+  await interaction.reply({
+    flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
+    components: [{ type: 17, components: [textDisplay(`## AFK-Ticket-Historie\n${lines}`)] }]
+  });
 }
 
 async function _guardedCommand(interaction, label, fn) {
