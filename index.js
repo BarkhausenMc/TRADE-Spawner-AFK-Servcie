@@ -141,7 +141,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             if (!interaction.member.roles.cache.has(TRADE_LEADER_ROLE_ID)) {
                 return interaction.reply({
                     content: '❌ Du hast keine Berechtigung dafür!',
-                    ephemeral: true
+                    flags: MessageFlags.Ephemeral
                 });
             }
 
@@ -190,7 +190,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             if (!interaction.member.roles.cache.has(TRADE_LEADER_ROLE_ID)) {
                 return interaction.reply({
                     content: '❌ Du hast keine Berechtigung dafür!',
-                    ephemeral: true
+                    flags: MessageFlags.Ephemeral
                 });
             }
 
@@ -206,7 +206,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
                     return interaction.reply({
                         content: '❌ Dieser Spawner existiert bereits!',
-                        ephemeral: true
+                        flags: MessageFlags.Ephemeral
                     });
                 }
 
@@ -217,7 +217,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             return interaction.reply({
                 content: `✅ ${emoji} **${name}** wurde hinzugefügt!`,
-                ephemeral: true
+                flags: MessageFlags.Ephemeral
             });
         }
 
@@ -250,7 +250,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             if (!interaction.member.roles.cache.has(TRADE_LEADER_ROLE_ID)) {
                 return interaction.reply({
                     content: '❌ Du hast keine Berechtigung dafür!',
-                    ephemeral: true
+                    flags: MessageFlags.Ephemeral
                 });
             }
 
@@ -265,7 +265,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             if (!spawner) {
                 return interaction.reply({
                     content: '❌ Dieser Spawner wurde nicht gefunden!',
-                    ephemeral: true
+                    flags: MessageFlags.Ephemeral
                 });
             }
 
@@ -278,7 +278,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             return interaction.reply({
                 content: `✅ ${spawner.emoji} **${spawner.name}** wurde entfernt!`,
-                ephemeral: true
+                flags: MessageFlags.Ephemeral
             });
         }
 
