@@ -119,9 +119,42 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             return interaction.reply({
                 content: `✅ ${emoji} **${name}** wurde zu den Spawnern hinzugefügt!`,
-                ephemeral: true
+                flags: MessageFlags.Ephemeral
             });
         }
+
+        if (
+            interaction.isChatInputCommand() &&
+            interaction.commandName === 'afk-config' &&
+            interaction.options.getSubcommand() === 'remove-spawner'
+        ) {
+            if (!interaction.member.roles.cache.has(TRADE_LEADER_ROLE_ID)) {
+                return interaction.reply({
+                    content: '❌ Du hast keine Berechtigung dafür!',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const name = interaction.options.getString('name');
+
+            const spawnerIndex = SPAWNER_PANEL.findIndex(
+                spawner => spawner.name.toLowerCase() === name.toLowerCase()
+            );
+
+            if (spawnerIndex === -1) {
+                return interaction.reply({
+                    content: `❌ Der Spawner **${name}** wurde nicht gefunden!`,
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const removedSpawner = SPAWNER_PANEL.splice(spawnerIndex, 1)[0];
+
+            return interaction.reply({
+                content: `✅ ${removedSpawner.emoji} **${removedSpawner.name}** wurde erfolgreich entfernt!`,
+                flags: MessageFlags.Ephemeral
+            });
+}
 
     } catch (error) {
     console.error('Fehler bei der Bearbeitung einer Interaktion:', error);
