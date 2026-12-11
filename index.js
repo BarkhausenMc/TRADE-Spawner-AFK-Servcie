@@ -1,26 +1,26 @@
-require('dotenv').config();
+import 'dotenv/config';
+
+import {
+    Client,
+    GatewayIntentBits,
+    ContainerBuilder,
+    TextDisplayBuilder,
+    SeparatorBuilder,
+    MessageFlags,
+    ActionRowBuilder,
+    ButtonBuilder,
+    ModalBuilder,
+    TextInputBuilder,
+    TextInputStyle,
+    ButtonStyle,
+    Events,
+    ChannelType,
+    StringSelectMenuBuilder,
+    StringSelectMenuOptionBuilder,
+    LabelBuilder
+} from 'discord.js';
 
 import db from './database.js';
-
-const {
-  Client,
-  GatewayIntentBits,
-  ContainerBuilder,
-  TextDisplayBuilder,
-  SeparatorBuilder,
-  MessageFlags,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ModalBuilder,
-  TextInputBuilder,
-  TextInputStyle,
-  ButtonStyle,
-  Events,
-  ChannelType,
-  StringSelectMenuBuilder,
-  StringSelectMenuOptionBuilder,
-  LabelBuilder
-} = require('discord.js');
 
 const client = new Client({
   intents: [
@@ -198,7 +198,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 ephemeral: true
             });
         }
-        
+
         if (
             interaction.isAutocomplete() &&
             interaction.commandName === 'afk-config' &&
