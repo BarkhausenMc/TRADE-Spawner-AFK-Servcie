@@ -138,7 +138,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 });
             }
 
-            await interaction.reply({
+            await interaction.send({
                 components: createSpawnerAFKPanel(interaction.guildId),
                 flags: MessageFlags.IsComponentsV2
             });
