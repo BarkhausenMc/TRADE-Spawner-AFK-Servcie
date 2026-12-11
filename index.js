@@ -36,12 +36,7 @@ client.once(Events.ClientReady, () => {
 
 const TRADE_LEADER_ROLE_ID = process.env.TRADE_LEADER_ROLE_ID
 
-const SPAWNER_PANEL = [
-    '🦴 Skellet-Spawner',
-    '💥 Creeper-Spawner',
-];
-
-
+const SPAWNER_PANEL = [];
 
 client.on(Events.InteractionCreate, async (interaction) => {
     try {
@@ -70,7 +65,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
                     new TextDisplayBuilder().setContent(
                         'Wenn du deine Spawne sicher afkn lassen willst dann klicke auf den `💤 Spawner AFKn` button unten\n' +
                         'Diese Spawner arten afkn wir für dich:\n' +
-                        SPAWNER_PANEL.map(spawner => `> \`${spawner}\``).join('\n')
+                        SPAWNER_PANEL.map(spawner => `> \`${spawner.emoji} ${spawner.name}\``).join('\n')
                     )
                 )
                 .addSeparatorComponents(
@@ -101,6 +96,32 @@ client.on(Events.InteractionCreate, async (interaction) => {
             });    
 
         }    
+
+        if (
+            interaction.isChatInputCommand() &&
+            interaction.commandName === 'afk-config' &&
+            interaction.options.getSubcommand() === 'add-spawner'
+        ) {
+            if (!interaction.member.roles.cache.has(TRADE_LEADER_ROLE_ID)) {
+                return interaction.reply({
+                    content: '❌ Du hast keine Berechtigung dafür!',
+                    ephemeral: true
+                });
+            }
+
+            const emoji = interaction.options.getString('emoji');
+            const name = interaction.options.getString('name');
+
+            SPAWNER_PANEL.push({
+                emoji: emoji,
+                name: name
+            });
+
+            return interaction.reply({
+                content: `✅ ${emoji} **${name}** wurde zu den Spawnern hinzugefügt!`,
+                ephemeral: true
+            });
+        }
 
     } catch (error) {
     console.error('Fehler bei der Bearbeitung einer Interaktion:', error);

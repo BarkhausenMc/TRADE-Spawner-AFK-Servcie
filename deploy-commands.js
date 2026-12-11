@@ -13,6 +13,28 @@ const commands = [
     .setName('setup-spawner-afk-service-panel')
     .setDescription('Postet das Spawner-AFK-Service-Panel'),
 
+  new SlashCommandBuilder()
+    .setName('afk-config')
+    .setDescription('Hauptbefehl für die Einstellungen des AFK Service')
+
+    .addSubcommand(subcommand =>
+        subcommand
+            .setName('add-spawner')
+            .setDescription('Fügt einen neuen Spawner hinzu')
+            .addStringOption(option =>
+                option
+                    .setName('emoji')
+                    .setDescription('Emoji des Spawners')
+                    .setRequired(true)
+            )
+            .addStringOption(option =>
+                option
+                    .setName('name')
+                    .setDescription('Name des Spawners')
+                    .setRequired(true)
+            )
+    )
+
 ].map(command => (command.toJSON ? command.toJSON() : command));
 
 const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_BOT_TOKEN);
