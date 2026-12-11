@@ -1,0 +1,21 @@
+import Database from 'better-sqlite3';
+
+const db = new Database('./spawner-afk.sqlite');
+
+db.exec(`
+    CREATE TABLE IF NOT EXISTS spawners (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id TEXT NOT NULL,
+        emoji TEXT NOT NULL,
+        name TEXT NOT NULL,
+        UNIQUE(guild_id, name)
+    );
+
+    CREATE TABLE IF NOT EXISTS afk_panels (
+        guild_id TEXT PRIMARY KEY,
+        channel_id TEXT NOT NULL,
+        message_id TEXT NOT NULL
+    );
+`);
+
+export default db;

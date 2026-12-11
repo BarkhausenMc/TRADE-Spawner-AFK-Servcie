@@ -1,5 +1,7 @@
 require('dotenv').config();
 
+import db from './database.js';
+
 const {
   Client,
   GatewayIntentBits,
@@ -36,7 +38,91 @@ client.once(Events.ClientReady, () => {
 
 const TRADE_LEADER_ROLE_ID = process.env.TRADE_LEADER_ROLE_ID
 
-const SPAWNER_PANEL = [];
+function getSpawnerPanel(guildId) {
+    return db.prepare(`
+        SELECT id, emoji, name
+        FROM spawners
+        WHERE guild_id = ?
+        ORDER BY id ASC
+    `).all(guildId);
+}
+
+function createSpawnerAFKPanel(guildId) {
+    const spawners = getSpawnerPanel(guildId);
+
+    const container = new ContainerBuilder()
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                '# 💤 TRADE Spawner AFK Service 💤'
+            )
+        )
+        .addSeparatorComponents(
+            new SeparatorBuilder().setDivider(true)
+        )
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                'Wenn du deine Spawner sicher afkn lassen willst, dann klicke auf den `💤 Spawner AFKn` Button unten\n' +
+                'Diese Spawner-Arten afkn wir für dich:\n' +
+                (
+                    spawners.length > 0
+                        ? spawners.map(spawner =>
+                            `> \`${spawner.emoji} ${spawner.name}\``
+                        ).join('\n')
+                        : '> Aktuell sind keine Spawner verfügbar.'
+                )
+            )
+        )
+        .addSeparatorComponents(
+            new SeparatorBuilder().setDivider(true)
+        )
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                'Wie es funktioniert:\n'
+            )
+        );
+
+    const button = new ActionRowBuilder()
+        .addComponents(
+            new ButtonBuilder()
+                .setCustomId('afk_service_start')
+                .setLabel('Spawner AFKn')
+                .setEmoji('💤')
+                .setStyle(ButtonStyle.Secondary)
+        );
+
+    return [container, button];
+}
+
+async function updateSpawnerAFKPanel(guildId) {
+    const panelData = db.prepare(`
+        SELECT channel_id, message_id
+        FROM afk_panels
+        WHERE guild_id = ?
+    `).get(guildId);
+
+    if (!panelData) {
+        console.log('Kein AFK-Panel für diesen Server gespeichert.');
+        return;
+    }
+
+    try {
+        const channel = await client.channels.fetch(panelData.channel_id);
+
+        if (!channel || !channel.isTextBased()) {
+            return;
+        }
+
+        const message = await channel.messages.fetch(panelData.message_id);
+
+        await message.edit({
+            components: createSpawnerAFKPanel(guildId)
+        });
+
+        console.log('Spawner-AFK-Panel wurde aktualisiert!');
+    } catch (error) {
+        console.error('Fehler beim Aktualisieren des AFK-Panels:', error);
+    }
+}
 
 client.on(Events.InteractionCreate, async (interaction) => {
     try {
@@ -51,51 +137,28 @@ client.on(Events.InteractionCreate, async (interaction) => {
                     ephemeral: true
                 });
             }
-            
-            const setupSapwnerAFKServicePanelContainer = new ContainerBuilder()
-                .addTextDisplayComponents(
-                    new TextDisplayBuilder().setContent(
-                        '# 💤 TRADE Spawner AFK Service 💤'
-                    )
-                )
-                .addSeparatorComponents(
-                    new SeparatorBuilder().setDivider(true)
-                )
-                .addTextDisplayComponents(
-                    new TextDisplayBuilder().setContent(
-                        'Wenn du deine Spawne sicher afkn lassen willst dann klicke auf den `💤 Spawner AFKn` button unten\n' +
-                        'Diese Spawner arten afkn wir für dich:\n' +
-                        SPAWNER_PANEL.map(spawner => `> \`${spawner.emoji} ${spawner.name}\``).join('\n')
-                    )
-                )
-                .addSeparatorComponents(
-                    new SeparatorBuilder().setDivider(true)
-                )
-                .addTextDisplayComponents(
-                    new TextDisplayBuilder().setContent(
-                        'Wie es funktionirt:\n' +
-                        ''
-                    )
-                );
-
-            const setupSapwnerAFKServiceButton = new ActionRowBuilder()
-                .addComponents(
-                    new ButtonBuilder()
-                        .setCustomId('afk_service_start')
-                        .setLabel('Spawner AFKn')
-                        .setEmoji('💤')
-                        .setStyle(ButtonStyle.Secondary)
-                );
 
             await interaction.reply({
-                components: [
-                    setupSapwnerAFKServicePanelContainer,
-                    setupSapwnerAFKServiceButton
-                ],
-                flags: MessageFlags.IsComponentsV2 
-            });    
+                components: createSpawnerAFKPanel(interaction.guildId),
+                flags: MessageFlags.IsComponentsV2
+            });
 
-        }    
+            const panelMessage = await interaction.fetchReply();
+
+            db.prepare(`
+                INSERT INTO afk_panels (guild_id, channel_id, message_id)
+                VALUES (?, ?, ?)
+                ON CONFLICT(guild_id) DO UPDATE SET
+                    channel_id = excluded.channel_id,
+                    message_id = excluded.message_id
+            `).run(
+                interaction.guildId,
+                interaction.channelId,
+                panelMessage.id
+            );
+
+            return;
+        }
 
         if (
             interaction.isChatInputCommand() &&
@@ -112,25 +175,38 @@ client.on(Events.InteractionCreate, async (interaction) => {
             const emoji = interaction.options.getString('emoji');
             const name = interaction.options.getString('name');
 
-            SPAWNER_PANEL.push({
-                emoji: emoji,
-                name: name
-            });
+            try {
+                db.prepare(`
+                    INSERT INTO spawners (guild_id, emoji, name)
+                    VALUES (?, ?, ?)
+                `).run(interaction.guildId, emoji, name);
+            } catch (error) {
+                if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+                    return interaction.reply({
+                        content: '❌ Dieser Spawner existiert bereits!',
+                        ephemeral: true
+                    });
+                }
+
+                throw error;
+            }
+
+            await updateSpawnerAFKPanel(interaction.guildId);
 
             return interaction.reply({
-                content: `✅ ${emoji} **${name}** wurde zu den Spawnern hinzugefügt!`,
-                flags: MessageFlags.Ephemeral
+                content: `✅ ${emoji} **${name}** wurde hinzugefügt!`,
+                ephemeral: true
             });
         }
-
-       if (
+        
+        if (
             interaction.isAutocomplete() &&
             interaction.commandName === 'afk-config' &&
             interaction.options.getSubcommand() === 'remove-spawner'
         ) {
             const focusedValue = interaction.options.getFocused().toLowerCase();
 
-            const filtered = SPAWNER_PANEL
+            const filtered = getSpawnerPanel(interaction.guildId)
                 .filter(spawner =>
                     spawner.name.toLowerCase().includes(focusedValue)
                 )
@@ -158,21 +234,28 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             const name = interaction.options.getString('spawner');
 
-            const spawnerIndex = SPAWNER_PANEL.findIndex(
-                spawner => spawner.name === name
-            );
+            const spawner = db.prepare(`
+                SELECT id, emoji, name
+                FROM spawners
+                WHERE guild_id = ? AND name = ?
+            `).get(interaction.guildId, name);
 
-            if (spawnerIndex === -1) {
+            if (!spawner) {
                 return interaction.reply({
                     content: '❌ Dieser Spawner wurde nicht gefunden!',
                     ephemeral: true
                 });
             }
 
-            const removedSpawner = SPAWNER_PANEL.splice(spawnerIndex, 1)[0];
+            db.prepare(`
+                DELETE FROM spawners
+                WHERE id = ?
+            `).run(spawner.id);
+
+            await updateSpawnerAFKPanel(interaction.guildId);
 
             return interaction.reply({
-                content: `✅ ${removedSpawner.emoji} **${removedSpawner.name}** wurde entfernt!`,
+                content: `✅ ${spawner.emoji} **${spawner.name}** wurde entfernt!`,
                 ephemeral: true
             });
         }
