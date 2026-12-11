@@ -27,6 +27,12 @@ db.exec(`
     status TEXT NOT NULL DEFAULT 'pending',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS afk_config (
+        guild_id TEXT PRIMARY KEY,
+        customer_split REAL NOT NULL DEFAULT 0.8,
+        day_average REAL
+    );
 `);
 
 export default db;

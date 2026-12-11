@@ -48,6 +48,40 @@ const commands = [
             )
     )
 
+    .addSubcommand(subcommand =>
+        subcommand
+            .setName('set-afker-split')
+            .setDescription('Legt fest, wie viel der Kunde vom Verdienst bekommt (Standard: 80%)')
+            .addNumberOption(option =>
+                option
+                    .setName('split')
+                    .setDescription('Split des Kunden in Prozent (z. B. 80)')
+                    .setRequired(true)
+                    .setMinValue(0)
+                    .setMaxValue(100)
+            )
+    )
+
+    .addSubcommand(subcommand =>
+        subcommand
+            .setName('set-day-average')
+            .setDescription('Setzt den Tages-Durchschnitt und berechnet den Verdienst')
+            .addNumberOption(option =>
+                option
+                    .setName('durchschnitt')
+                    .setDescription('Durchschnittlicher Bone-Preis von HugoMarket (heute)')
+                    .setRequired(true)
+                    .setMinValue(0)
+            )
+            .addIntegerOption(option =>
+                option
+                    .setName('menge')
+                    .setDescription('Anzahl der Spawner')
+                    .setRequired(true)
+                    .setMinValue(1)
+            )
+    )
+
 ].map(command => (command.toJSON ? command.toJSON() : command));
 
 const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_BOT_TOKEN);
