@@ -101,7 +101,7 @@ async function updateSpawnerAFKPanel(guildId) {
     `).get(guildId);
 
     if (!panelData) {
-        console.log('Kein AFK-Panel für diesen Server gespeichert.');
+        console.log('Kein AFK-Panel gespeichert.');
         return;
     }
 
@@ -109,6 +109,7 @@ async function updateSpawnerAFKPanel(guildId) {
         const channel = await client.channels.fetch(panelData.channel_id);
 
         if (!channel || !channel.isTextBased()) {
+            console.log('AFK-Panel-Channel nicht gefunden.');
             return;
         }
 
@@ -118,8 +119,14 @@ async function updateSpawnerAFKPanel(guildId) {
             components: createSpawnerAFKPanel(guildId)
         });
 
-        console.log('Spawner-AFK-Panel wurde aktualisiert!');
+        console.log('✅ AFK-Panel erfolgreich aktualisiert!');
+
     } catch (error) {
+        if (error.code === 10008) {
+            console.log('⚠️ AFK-Panel wurde gelöscht. Bitte erstelle es erneut.');
+            return;
+        }
+
         console.error('Fehler beim Aktualisieren des AFK-Panels:', error);
     }
 }
@@ -138,17 +145,27 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 });
             }
 
-            await interaction.channel.send({
+            const panelMessage = await interaction.channel.send({
                 components: createSpawnerAFKPanel(interaction.guildId),
                 flags: MessageFlags.IsComponentsV2
             });
+
+            db.prepare(`
+                INSERT INTO afk_panels (guild_id, channel_id, message_id)
+                VALUES (?, ?, ?)
+                ON CONFLICT(guild_id) DO UPDATE SET
+                    channel_id = excluded.channel_id,
+                    message_id = excluded.message_id
+            `).run(
+                interaction.guildId,
+                interaction.channelId,
+                panelMessage.id
+            );
 
             await interaction.reply({
                 content: '✅ AFK-Panel wurde erfolgreich erstellt!',
                 flags: MessageFlags.Ephemeral
             });
-
-            const panelMessage = await interaction.fetchReply();
 
             db.prepare(`
                 INSERT INTO afk_panels (guild_id, channel_id, message_id)
