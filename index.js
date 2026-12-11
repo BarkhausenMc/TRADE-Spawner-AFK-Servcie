@@ -123,6 +123,27 @@ client.on(Events.InteractionCreate, async (interaction) => {
             });
         }
 
+       if (
+            interaction.isAutocomplete() &&
+            interaction.commandName === 'afk-config' &&
+            interaction.options.getSubcommand() === 'remove-spawner'
+        ) {
+            const focusedValue = interaction.options.getFocused().toLowerCase();
+
+            const filtered = SPAWNER_PANEL
+                .filter(spawner =>
+                    spawner.name.toLowerCase().includes(focusedValue)
+                )
+                .slice(0, 25);
+
+            return interaction.respond(
+                filtered.map(spawner => ({
+                    name: `${spawner.emoji} ${spawner.name}`,
+                    value: spawner.name
+                }))
+            );
+        }
+
         if (
             interaction.isChatInputCommand() &&
             interaction.commandName === 'afk-config' &&
@@ -131,30 +152,30 @@ client.on(Events.InteractionCreate, async (interaction) => {
             if (!interaction.member.roles.cache.has(TRADE_LEADER_ROLE_ID)) {
                 return interaction.reply({
                     content: '❌ Du hast keine Berechtigung dafür!',
-                    flags: MessageFlags.Ephemeral
+                    ephemeral: true
                 });
             }
 
-            const name = interaction.options.getString('name');
+            const name = interaction.options.getString('spawner');
 
             const spawnerIndex = SPAWNER_PANEL.findIndex(
-                spawner => spawner.name.toLowerCase() === name.toLowerCase()
+                spawner => spawner.name === name
             );
 
             if (spawnerIndex === -1) {
                 return interaction.reply({
-                    content: `❌ Der Spawner **${name}** wurde nicht gefunden!`,
-                    flags: MessageFlags.Ephemeral
+                    content: '❌ Dieser Spawner wurde nicht gefunden!',
+                    ephemeral: true
                 });
             }
 
             const removedSpawner = SPAWNER_PANEL.splice(spawnerIndex, 1)[0];
 
             return interaction.reply({
-                content: `✅ ${removedSpawner.emoji} **${removedSpawner.name}** wurde erfolgreich entfernt!`,
-                flags: MessageFlags.Ephemeral
+                content: `✅ ${removedSpawner.emoji} **${removedSpawner.name}** wurde entfernt!`,
+                ephemeral: true
             });
-}
+        }
 
     } catch (error) {
     console.error('Fehler bei der Bearbeitung einer Interaktion:', error);

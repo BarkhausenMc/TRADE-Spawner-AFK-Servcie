@@ -34,18 +34,19 @@ const commands = [
                     .setRequired(true)
             )
     )
-    
+
     .addSubcommand(subcommand =>
-    subcommand
-        .setName('remove-spawner')
-        .setDescription('Entfernt einen Spawner')
-        .addStringOption(option =>
-            option
-                .setName('name')
-                .setDescription('Name des zu entfernenden Spawners')
-                .setRequired(true)
-        )
-)
+        subcommand
+            .setName('remove-spawner')
+            .setDescription('Entfernt einen Spawner')
+            .addStringOption(option =>
+                option
+                    .setName('spawner')
+                    .setDescription('Welchen Spawner möchtest du entfernen?')
+                    .setRequired(true)
+                    .setAutocomplete(true)
+            )
+    )
 
 ].map(command => (command.toJSON ? command.toJSON() : command));
 
