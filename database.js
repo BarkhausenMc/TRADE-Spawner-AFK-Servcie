@@ -16,6 +16,17 @@ db.exec(`
         channel_id TEXT NOT NULL,
         message_id TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS afk_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    minecraft_name TEXT NOT NULL,
+    spawner_id INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
 `);
 
 export default db;

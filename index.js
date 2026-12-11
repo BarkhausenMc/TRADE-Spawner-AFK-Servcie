@@ -183,6 +183,152 @@ client.on(Events.InteractionCreate, async (interaction) => {
         }
 
         if (
+            interaction.isButton() &&
+            interaction.customId === 'afk_service_start'
+        ) {
+            const spawners = getSpawnerPanel(interaction.guildId);
+
+            if (spawners.length === 0) {
+                return interaction.reply({
+                    content: '❌ Aktuell sind keine Spawner verfügbar!',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const modal = new ModalBuilder()
+                .setCustomId('afk_service_request_modal')
+                .setTitle('Spawner AFK Service')
+
+                .addLabelComponents(
+                    new LabelBuilder()
+                        .setLabel('Minecraft Ingame-Name')
+                        .setTextInputComponent(
+                            new TextInputBuilder()
+                                .setCustomId('minecraft_name')
+                                .setStyle(TextInputStyle.Short)
+                                .setPlaceholder('Dein Minecraft Name')
+                                .setMinLength(3)
+                                .setMaxLength(16)
+                                .setRequired(true)
+                        ),
+
+                    new LabelBuilder()
+                        .setLabel('Wie viele Spawner?')
+                        .setTextInputComponent(
+                            new TextInputBuilder()
+                                .setCustomId('spawner_amount')
+                                .setStyle(TextInputStyle.Short)
+                                .setPlaceholder('z. B. 5')
+                                .setMaxLength(4)
+                                .setRequired(true)
+                        ),
+
+                    new LabelBuilder()
+                        .setLabel('Spawner-Art')
+                        .setDescription('Wähle die gewünschte Spawner-Art aus.')
+                        .setStringSelectMenuComponent(
+                            new StringSelectMenuBuilder()
+                                .setCustomId('spawner_type')
+                                .setPlaceholder('Spawner-Art auswählen')
+                                .addOptions(
+                                    spawners.slice(0, 25).map(spawner =>
+                                        new StringSelectMenuOptionBuilder()
+                                            .setLabel(spawner.name)
+                                            .setValue(String(spawner.id))
+                                            .setEmoji(spawner.emoji)
+                                    )
+                                )
+                        )
+                );
+
+            return interaction.showModal(modal);
+        }
+
+        if (
+            interaction.isModalSubmit() &&
+            interaction.customId === 'afk_service_request_modal'
+        ) {
+            const minecraftName = interaction.fields
+                .getTextInputValue('minecraft_name')
+                .trim();
+
+            const amountInput = interaction.fields
+                .getTextInputValue('spawner_amount')
+                .trim();
+
+            const selectedSpawner = interaction.fields
+                .getStringSelectValues('spawner_type');
+
+            if (!/^[a-zA-Z0-9_]{3,16}$/.test(minecraftName)) {
+                return interaction.reply({
+                    content: '❌ Dein Minecraft-Name ist ungültig!',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const amount = Number(amountInput);
+
+            if (
+                !Number.isInteger(amount) ||
+                amount < 1 ||
+                amount > 9999
+            ) {
+                return interaction.reply({
+                    content: '❌ Bitte gib eine gültige Spawner-Anzahl ein!',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            if (selectedSpawner.length !== 1) {
+                return interaction.reply({
+                    content: '❌ Bitte wähle eine Spawner-Art aus!',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const spawnerId = Number(selectedSpawner[0]);
+
+            const spawner = db.prepare(`
+                SELECT id, emoji, name
+                FROM spawners
+                WHERE id = ? AND guild_id = ?
+            `).get(spawnerId, interaction.guildId);
+
+            if (!spawner) {
+                return interaction.reply({
+                    content: '❌ Diese Spawner-Art existiert nicht mehr!',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            db.prepare(`
+                INSERT INTO afk_requests (
+                    guild_id,
+                    user_id,
+                    minecraft_name,
+                    spawner_id,
+                    amount
+                )
+                VALUES (?, ?, ?, ?, ?)
+            `).run(
+                interaction.guildId,
+                interaction.user.id,
+                minecraftName,
+                spawner.id,
+                amount
+            );
+
+            return interaction.reply({
+                content:
+                    '✅ Deine AFK-Anfrage wurde erfolgreich erstellt!\n\n' +
+                    `**Minecraft-Name:** ${minecraftName}\n` +
+                    `**Spawner-Anzahl:** ${amount}\n` +
+                    `**Spawner-Art:** ${spawner.emoji} ${spawner.name}`,
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
+        if (
             interaction.isChatInputCommand() &&
             interaction.commandName === 'afk-config' &&
             interaction.options.getSubcommand() === 'add-spawner'
