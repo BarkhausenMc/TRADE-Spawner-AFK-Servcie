@@ -138,9 +138,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 });
             }
 
-            await interaction.send({
+            await interaction.channel.send({
                 components: createSpawnerAFKPanel(interaction.guildId),
                 flags: MessageFlags.IsComponentsV2
+            });
+
+            await interaction.reply({
+                content: '✅ AFK-Panel wurde erfolgreich erstellt!',
+                flags: MessageFlags.Ephemeral
             });
 
             const panelMessage = await interaction.fetchReply();
