@@ -65,20 +65,13 @@ const commands = [
     .addSubcommand(subcommand =>
         subcommand
             .setName('set-day-average')
-            .setDescription('Setzt den Tages-Durchschnitt und berechnet den Verdienst')
+            .setDescription('Setzt den heutigen Bone-Durchschnittspreis von HugoMarket')
             .addNumberOption(option =>
                 option
                     .setName('durchschnitt')
                     .setDescription('Durchschnittlicher Bone-Preis von HugoMarket (heute)')
                     .setRequired(true)
                     .setMinValue(0)
-            )
-            .addIntegerOption(option =>
-                option
-                    .setName('menge')
-                    .setDescription('Anzahl der Spawner')
-                    .setRequired(true)
-                    .setMinValue(1)
             )
     )
 

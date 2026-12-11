@@ -35,4 +35,12 @@ db.exec(`
     );
 `);
 
+try {
+    db.exec(`ALTER TABLE afk_requests ADD COLUMN thread_id TEXT;`);
+} catch {}
+
+try {
+    db.exec(`ALTER TABLE afk_requests ADD COLUMN panel_message_id TEXT;`);
+} catch {}
+
 export default db;
