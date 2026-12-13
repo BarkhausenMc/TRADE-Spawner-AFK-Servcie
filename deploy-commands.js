@@ -108,6 +108,27 @@ const commands = [
             )
     )
 
+    .addSubcommand(subcommand =>
+        subcommand
+            .setName('set-min-amount')
+            .setDescription('Legt die Mindest-Anzahl für eine Spawner-Art fest')
+            .addStringOption(option =>
+                option
+                    .setName('spawner')
+                    .setDescription('Für welchen Spawner gilt die Mindest-Anzahl?')
+                    .setRequired(true)
+                    .setAutocomplete(true)
+            )
+            .addIntegerOption(option =>
+                option
+                    .setName('mindest_anzahl')
+                    .setDescription('Mindest-Anzahl, die der Kunde angeben muss')
+                    .setRequired(true)
+                    .setMinValue(1)
+                    .setMaxValue(9999)
+            )
+    )
+
   ,
 
   new SlashCommandBuilder()

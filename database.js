@@ -81,4 +81,8 @@ try {
     db.exec(`ALTER TABLE spawners ADD COLUMN price REAL;`);
 } catch {}
 
+try {
+    db.exec(`ALTER TABLE spawners ADD COLUMN min_amount INTEGER;`);
+} catch {}
+
 export default db;

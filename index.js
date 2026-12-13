@@ -43,7 +43,7 @@ const RESET_HOUR = 18;
 
 function getSpawnerPanel(guildId) {
     return db.prepare(`
-        SELECT id, emoji, name, price
+        SELECT id, emoji, name, price, min_amount
         FROM spawners
         WHERE guild_id = ?
         ORDER BY id ASC
@@ -740,13 +740,19 @@ client.on(Events.InteractionCreate, async (interaction) => {
             const spawnerId = Number(selectedSpawner[0]);
 
             const spawner = db.prepare(`
-                SELECT id, emoji, name, price
+                SELECT id, emoji, name, price, min_amount
                 FROM spawners
                 WHERE id = ? AND guild_id = ?
             `).get(spawnerId, interaction.guildId);
 
             if (!spawner) {
                 return replyInfo(interaction, '❌ Diese Spawner-Art existiert nicht mehr!');
+            }
+
+            if (spawner.min_amount !== null && spawner.min_amount !== undefined && amount < spawner.min_amount) {
+                return replyInfo(interaction,
+                    `❌ Für diese Spawner-Art gilt eine Mindest-Anzahl von **${spawner.min_amount}**!`
+                );
             }
 
             const pfandAmount = calculatePfand(amount, spawner.price);
@@ -1219,10 +1225,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
         if (
             interaction.isAutocomplete() &&
             interaction.commandName === 'afk-config' &&
-            (
-                interaction.options.getSubcommand() === 'remove-spawner' ||
-                interaction.options.getSubcommand() === 'set-spawner-price'
-            )
+                (
+                    interaction.options.getSubcommand() === 'remove-spawner' ||
+                    interaction.options.getSubcommand() === 'set-spawner-price' ||
+                    interaction.options.getSubcommand() === 'set-min-amount'
+                )
         ) {
             const focusedValue = interaction.options.getFocused().toLowerCase();
 
@@ -1324,6 +1331,43 @@ client.on(Events.InteractionCreate, async (interaction) => {
             await sendLog(interaction.guildId,
                 `🏷️ Preis für **${spawner.emoji} ${spawner.name}** auf **${formatNumber(preis)} Bones** gesetzt (durch <@${interaction.user.id}>).\n` +
                 `> Betroffene laufende Aufträge (Pfand aktualisiert): ${updatedCount}`
+            );
+        }
+
+        if (
+            interaction.isChatInputCommand() &&
+            interaction.commandName === 'afk-config' &&
+            interaction.options.getSubcommand() === 'set-min-amount'
+        ) {
+            if (!interaction.member.roles.cache.has(TRADE_LEADER_ROLE_ID)) {
+                return replyInfo(interaction, '❌ Du hast keine Berechtigung dafür!');
+            }
+
+            const name = interaction.options.getString('spawner');
+            const minAmount = interaction.options.getInteger('mindest_anzahl');
+
+            const spawner = db.prepare(`
+                SELECT id, emoji, name
+                FROM spawners
+                WHERE guild_id = ? AND name = ?
+            `).get(interaction.guildId, name);
+
+            if (!spawner) {
+                return replyInfo(interaction, '❌ Dieser Spawner wurde nicht gefunden!');
+            }
+
+            db.prepare(`
+                UPDATE spawners
+                SET min_amount = ?
+                WHERE id = ?
+            `).run(minAmount, spawner.id);
+
+            await sendLog(interaction.guildId,
+                `📏 Mindest-Anzahl für **${spawner.emoji} ${spawner.name}** auf **${minAmount}** gesetzt (durch <@${interaction.user.id}>).`
+            );
+
+            return replyInfo(interaction,
+                `✅ Mindest-Anzahl für ${spawner.emoji} **${spawner.name}** auf **${minAmount}** gesetzt!`
             );
         }
 
