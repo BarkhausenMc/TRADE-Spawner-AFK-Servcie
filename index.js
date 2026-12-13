@@ -217,10 +217,11 @@ function buildAfkRequestPanel(request, config) {
         const afkerAnteil = gesamt * (1 - config.customer_split);
 
         verdienstText =
-            `> **Tages-Durchschnitt:** ${formatNumber(config.day_average)} Bones\n` +
-            `> **Gesamt-Verdienst:** ${formatNumber(gesamt)} Bones\n` +
-            `> **Kunde (${splitPercent}%):** ${formatNumber(kundenAnteil)} Bones\n` +
-            `> **AFKer (${100 - splitPercent}%):** ${formatNumber(afkerAnteil)} Bones`;
+            `> **Tages-Durchschnitt:** ${formatNumber(config.day_average)} $/Bone\n` +
+            `> **Bones produziert:** ${formatNumber(request.amount * BONES_PER_MINUTE * MINUTES_PER_HOUR * AFK_HOURS)} Bones\n` +
+            `> **Gesamt-Verdienst:** ${formatNumber(gesamt)} $\n` +
+            `> **Kunde (${splitPercent}%):** ${formatNumber(kundenAnteil)} $\n` +
+            `> **AFKer (${100 - splitPercent}%):** ${formatNumber(afkerAnteil)} $`;
     }
 
     let pfandText;
@@ -1087,7 +1088,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             let paymentInfo = '';
 
             if (customerAmount !== null) {
-                paymentInfo = `> **Bekommen:** ${formatNumber(customerAmount)} Bones\n`;
+                paymentInfo = `> **Bekommen:** ${formatNumber(customerAmount)} $\n`;
             }
 
             await sendMessage(interaction.channel,
@@ -1101,9 +1102,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 `💰 **Payment bestätigt – Auftrag #${request.id}**\n` +
                 `> **AFKer:** <@${interaction.user.id}>\n` +
                 `> **Kunde:** <@${request.user_id}>\n` +
-                (customerAmount !== null
-                    ? `> **Kunden-Betrag:** ${formatNumber(customerAmount)} Bones\n` +
-                      `> **AFKer-Betrag:** ${formatNumber(afkerAmount)} Bones`
+                                (customerAmount !== null
+                    ? `> **Kunden-Betrag:** ${formatNumber(customerAmount)} $\n` +
+                      `> **AFKer-Betrag:** ${formatNumber(afkerAmount)} $`
                     : `> ⚠️ Kein Tages-Durchschnitt gesetzt — kein Betrag geloggt.`)
             );
 
