@@ -1289,17 +1289,21 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 WHERE spawner_id = ?
             `).run(preis, spawner.id);
 
-            const config = getAfkConfig(interaction.guildId);
-            const updatedCount = await updateAllRequestPanels(interaction.guildId, config);
+            await interaction.reply({
+                content:
+                    `✅ Preis für ${spawner.emoji} **${spawner.name}** auf **${formatNumber(preis)} Bones** gesetzt!\n` +
+                    `Laufende Tickets werden aktualisiert...`,
+                flags: MessageFlags.Ephemeral
+            });
+
+            const updatedCount = await updateAllRequestPanels(
+                interaction.guildId,
+                getAfkConfig(interaction.guildId)
+            );
 
             await sendLog(interaction.guildId,
                 `🏷️ Preis für **${spawner.emoji} ${spawner.name}** auf **${formatNumber(preis)} Bones** gesetzt (durch <@${interaction.user.id}>).\n` +
                 `> Betroffene laufende Aufträge (Pfand aktualisiert): ${updatedCount}`
-            );
-
-            return replyInfo(interaction,
-                `✅ Preis für ${spawner.emoji} **${spawner.name}** auf **${formatNumber(preis)} Bones** gesetzt!\n` +
-                `${updatedCount} laufende Tickets wurden aktualisiert.`
             );
         }
 
@@ -1464,4 +1468,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
   }
 });
+
+process.on('unhandledRejection', (error) => {
+    console.error('Unhandled Promise Rejection:', error);
+});
+
 client.login(process.env.DISCORD_BOT_TOKEN);
