@@ -836,7 +836,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             });
         }
 
-        if (
+                if (
             interaction.isButton() &&
             interaction.customId === 'afk_claim'
         ) {
@@ -849,6 +849,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
             if (!request) {
                 return replyInfo(interaction, '❌ In diesem Channel wurde kein AFK-Auftrag gefunden!');
             }
+
+            await interaction.deferReply({
+                flags: MessageFlags.Ephemeral
+            });
 
             if (request.claimed_by === interaction.user.id) {
                 db.prepare(`
@@ -873,13 +877,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
                     `🔓 Auftrag **#${request.id}** wurde von <@${interaction.user.id}> wieder freigegeben.`
                 );
 
-                await updateAdminPanel(interaction.guildId);
-
-                return replyInfo(interaction, '✅ Du hast den Auftrag freigegeben!');
+                return interaction.editReply({
+                    components: [simpleContainer('✅ Du hast den Auftrag freigegeben!')]
+                });
             }
 
             if (request.claimed_by) {
-                return replyInfo(interaction, `❌ Dieser Auftrag ist bereits von <@${request.claimed_by}> geclaimt!`);
+                return interaction.editReply({
+                    components: [simpleContainer(`❌ Dieser Auftrag ist bereits von <@${request.claimed_by}> geclaimt!`)]
+                });
             }
 
             db.prepare(`
@@ -904,9 +910,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 `✅ Auftrag **#${request.id}** wurde von <@${interaction.user.id}> geclaimt.`
             );
 
-            await updateAdminPanel(interaction.guildId);
-
-            return replyInfo(interaction, '✅ Du hast den Auftrag erfolgreich geclaimt!');
+            return interaction.editReply({
+                components: [simpleContainer('✅ Du hast den Auftrag erfolgreich geclaimt!')]
+            });
         }
 
         if (
@@ -1013,7 +1019,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             return replyInfo(interaction, `✅ Die Anzahl wurde auf **${newAmount}** geändert!`);
         }
 
-        if (
+                if (
             interaction.isButton() &&
             interaction.customId === 'afk_payment_received'
         ) {
@@ -1027,12 +1033,20 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 return replyInfo(interaction, '❌ In diesem Channel wurde kein AFK-Auftrag gefunden!');
             }
 
+            await interaction.deferReply({
+                flags: MessageFlags.Ephemeral
+            });
+
             if (request.claimed_by && request.claimed_by !== interaction.user.id) {
-                return replyInfo(interaction, `❌ Nur der zugehörige AFKer (<@${request.claimed_by}>) kann das Payment bestätigen!`);
+                return interaction.editReply({
+                    components: [simpleContainer(`❌ Nur der zugehörige AFKer (<@${request.claimed_by}>) kann das Payment bestätigen!`)]
+                });
             }
 
             if (request.paid) {
-                return replyInfo(interaction, 'ℹ️ Das heutige Payment wurde bereits bestätigt!');
+                return interaction.editReply({
+                    components: [simpleContainer('ℹ️ Das heutige Payment wurde bereits bestätigt!')]
+                });
             }
 
             const config = getAfkConfig(interaction.guildId);
@@ -1102,15 +1116,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 `💰 **Payment bestätigt – Auftrag #${request.id}**\n` +
                 `> **AFKer:** <@${interaction.user.id}>\n` +
                 `> **Kunde:** <@${request.user_id}>\n` +
-                                (customerAmount !== null
+                (customerAmount !== null
                     ? `> **Kunden-Betrag:** ${formatNumber(customerAmount)} $\n` +
                       `> **AFKer-Betrag:** ${formatNumber(afkerAmount)} $`
                     : `> ⚠️ Kein Tages-Durchschnitt gesetzt — kein Betrag geloggt.`)
             );
 
-            await updateAdminPanel(interaction.guildId);
-
-            return replyInfo(interaction, '✅ Der Kunde wurde über sein Payment informiert!');
+            return interaction.editReply({
+                components: [simpleContainer('✅ Der Kunde wurde über sein Payment informiert!')]
+            });
         }
 
         if (
