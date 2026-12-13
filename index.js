@@ -532,7 +532,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             );
 
             await interaction.deferReply({
-                flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
+                flags: MessageFlags.Ephemeral
             });
 
             const thread = await interaction.channel.threads.create({
@@ -581,9 +581,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             `).run(thread.id, panelMessage.id, request.id);
 
             return interaction.editReply({
-                components: [simpleContainer(
-                    `✅ Deine AFK-Anfrage wurde erstellt! Dein privater Auftrag-Thread: <#${thread.id}>`
-                )]
+                content: `✅ Deine AFK-Anfrage wurde erstellt! Dein privater Auftrag-Thread: <#${thread.id}>`
             });
         }
 
@@ -970,4 +968,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
   }
 });
+
+process.on('unhandledRejection', (error) => {
+    console.error('Unhandled Promise Rejection:', error);
+});
+
 client.login(process.env.DISCORD_BOT_TOKEN);
