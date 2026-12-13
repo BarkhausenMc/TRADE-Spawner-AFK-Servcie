@@ -1469,7 +1469,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             const panelMessage = await interaction.channel.send({
                 components: buildAdminPanel(interaction.guildId),
-                flags: MessageFlags.IsComponentsV2 | MessageFlags.IsComponentsV2
+                flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
             });
 
             db.prepare(`
@@ -1502,7 +1502,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             await interaction.channel.send({
                 components: buildAfkStats(interaction.guildId),
-                flags: MessageFlags.IsComponentsV2 | MessageFlags.IsComponentsV2
+                flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
             });
 
             return replyInfo(interaction, '✅ AFKer-Statistiken wurden gepostet!');
