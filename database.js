@@ -43,4 +43,12 @@ try {
     db.exec(`ALTER TABLE afk_requests ADD COLUMN panel_message_id TEXT;`);
 } catch {}
 
+try {
+    db.exec(`ALTER TABLE afk_requests ADD COLUMN claimed_by TEXT;`);
+} catch {}
+
+try {
+    db.exec(`ALTER TABLE afk_requests ADD COLUMN paid INTEGER NOT NULL DEFAULT 0;`);
+} catch {}
+
 export default db;

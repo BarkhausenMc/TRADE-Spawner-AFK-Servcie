@@ -79,8 +79,15 @@ function formatNumber(number) {
 }
 
 function hasAfkServiceAccess(member) {
-    return member.roles.cache.has(TRADE_LEADER_ROLE_ID) ||
-        (!!SPAWNER_AFK_SERVICE_ROLE_ID && member.roles.cache.has(SPAWNER_AFK_SERVICE_ROLE_ID));
+    return !!SPAWNER_AFK_SERVICE_ROLE_ID && member.roles.cache.has(SPAWNER_AFK_SERVICE_ROLE_ID);
+}
+
+function getRequestByThread(guildId, threadId) {
+    return db.prepare(`
+        SELECT *
+        FROM afk_requests
+        WHERE guild_id = ? AND thread_id = ?
+    `).get(guildId, threadId);
 }
 
 function createSpawnerAFKPanel(guildId) {
@@ -156,6 +163,14 @@ function buildAfkRequestPanel(request, config) {
             `> **AFKer (${100 - splitPercent}%):** ${formatNumber(afkerAnteil)} Bones`;
     }
 
+    const claimedText = request.claimed_by
+        ? `> **Geclaimt von:** <@${request.claimed_by}>`
+        : `> **Geclaimt von:** ❌ Noch nicht geclaimt`;
+
+    const paymentText = request.paid
+        ? `> **Payment:** ✅ Erhalten`
+        : `> **Payment:** ⏳ Ausstehend`;
+
     const container = new ContainerBuilder()
         .addTextDisplayComponents(
             new TextDisplayBuilder().setContent(
@@ -171,7 +186,9 @@ function buildAfkRequestPanel(request, config) {
                 `> **Minecraft-Name:** ${request.minecraft_name}\n` +
                 `> **Spawner-Art:** ${spawner.emoji} ${spawner.name}\n` +
                 `> **Anzahl:** ${request.amount}\n` +
-                `> **Split:** Kunde ${splitPercent}% / AFKer ${100 - splitPercent}%`
+                `> **Split:** Kunde ${splitPercent}% / AFKer ${100 - splitPercent}%\n` +
+                claimedText + '\n' +
+                paymentText
             )
         )
         .addSeparatorComponents(
@@ -209,7 +226,7 @@ function buildAfkRequestPanel(request, config) {
                 .setCustomId('afk_payment_received')
                 .setLabel('Payment erhalten')
                 .setEmoji('💰')
-                .setStyle(ButtonStyle.Success),
+                .setStyle(request.paid ? ButtonStyle.Success : ButtonStyle.Primary),
             new ButtonBuilder()
                 .setCustomId('afk_close_ticket')
                 .setLabel('Ticket Schließen')
@@ -218,6 +235,34 @@ function buildAfkRequestPanel(request, config) {
         );
 
     return [container, actionRow1, actionRow2];
+}
+
+async function updateRequestPanel(request, config) {
+    const thread = await client.channels.fetch(request.thread_id);
+    const message = await thread.messages.fetch(request.panel_message_id);
+
+    await message.edit({
+        components: buildAfkRequestPanel(request, config)
+    });
+}
+
+async function updateAllRequestPanels(guildId, config) {
+    const requests = db.prepare(`
+        SELECT *
+        FROM afk_requests
+        WHERE guild_id = ? AND panel_message_id IS NOT NULL
+    `).all(guildId);
+
+    let updatedCount = 0;
+
+    for (const request of requests) {
+        try {
+            await updateRequestPanel(request, config);
+            updatedCount++;
+        } catch {}
+    }
+
+    return updatedCount;
 }
 
 async function updateSpawnerAFKPanel(guildId) {
@@ -489,20 +534,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
         if (
             interaction.isButton() &&
-            interaction.customId === 'afk_payment_received'
+            interaction.customId === 'afk_claim'
         ) {
             if (!hasAfkServiceAccess(interaction.member)) {
                 return interaction.reply({
-                    content: '❌ Du hast keine Berechtigung dafür!',
+                    content: '❌ Nur AFKer dürfen diesen Auftrag claimen!',
                     flags: MessageFlags.Ephemeral
                 });
             }
 
-            const request = db.prepare(`
-                SELECT *
-                FROM afk_requests
-                WHERE guild_id = ? AND thread_id = ?
-            `).get(interaction.guildId, interaction.channelId);
+            const request = getRequestByThread(interaction.guildId, interaction.channelId);
 
             if (!request) {
                 return interaction.reply({
@@ -511,11 +552,200 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 });
             }
 
+            if (request.claimed_by) {
+                if (request.claimed_by === interaction.user.id) {
+                    return interaction.reply({
+                        content: 'ℹ️ Du hast diesen Auftrag bereits geclaimt!',
+                        flags: MessageFlags.Ephemeral
+                    });
+                }
+
+                return interaction.reply({
+                    content: `❌ Dieser Auftrag ist bereits von <@${request.claimed_by}> geclaimt!`,
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            db.prepare(`
+                UPDATE afk_requests
+                SET claimed_by = ?
+                WHERE id = ?
+            `).run(interaction.user.id, request.id);
+
+            const updatedRequest = db.prepare(`
+                SELECT *
+                FROM afk_requests
+                WHERE id = ?
+            `).get(request.id);
+
+            await updateRequestPanel(updatedRequest, getAfkConfig(interaction.guildId));
+
+            await interaction.channel.send({
+                content: `✅ <@${interaction.user.id}> hat diesen Auftrag geclaimt und afkt die Spawner!`
+            });
+
+            return interaction.reply({
+                content: '✅ Du hast den Auftrag erfolgreich geclaimt!',
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
+        if (
+            interaction.isButton() &&
+            (
+                interaction.customId === 'afk_add_spawner' ||
+                interaction.customId === 'afk_return_spawner'
+            )
+        ) {
+            const isAdd = interaction.customId === 'afk_add_spawner';
+
+            const modal = new ModalBuilder()
+                .setCustomId(isAdd ? 'afk_change_amount_add' : 'afk_change_amount_return')
+                .setTitle(isAdd ? 'Spawner Hinzufügen' : 'Spawner Zurückholen')
+
+                .addLabelComponents(
+                    new LabelBuilder()
+                        .setLabel('Wie viele Spawner?')
+                        .setTextInputComponent(
+                            new TextInputBuilder()
+                                .setCustomId('change_amount')
+                                .setStyle(TextInputStyle.Short)
+                                .setPlaceholder('z. B. 3')
+                                .setMaxLength(4)
+                                .setRequired(true)
+                        )
+                );
+
+            return interaction.showModal(modal);
+        }
+
+        if (
+            interaction.isModalSubmit() &&
+            (
+                interaction.customId === 'afk_change_amount_add' ||
+                interaction.customId === 'afk_change_amount_return'
+            )
+        ) {
+            const isAdd = interaction.customId === 'afk_change_amount_add';
+
+            const request = getRequestByThread(interaction.guildId, interaction.channelId);
+
+            if (!request) {
+                return interaction.reply({
+                    content: '❌ In diesem Channel wurde kein AFK-Auftrag gefunden!',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const changeInput = interaction.fields
+                .getTextInputValue('change_amount')
+                .trim();
+
+            const change = Number(changeInput);
+
+            if (!Number.isInteger(change) || change < 1 || change > 9999) {
+                return interaction.reply({
+                    content: '❌ Bitte gib eine gültige Anzahl ein!',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            let newAmount;
+
+            if (isAdd) {
+                newAmount = request.amount + change;
+            } else {
+                newAmount = request.amount - change;
+
+                if (newAmount < 1) {
+                    return interaction.reply({
+                        content: '❌ Es muss mindestens 1 Spawner im Auftrag bleiben!',
+                        flags: MessageFlags.Ephemeral
+                    });
+                }
+            }
+
+            db.prepare(`
+                UPDATE afk_requests
+                SET amount = ?
+                WHERE id = ?
+            `).run(newAmount, request.id);
+
+            const updatedRequest = db.prepare(`
+                SELECT *
+                FROM afk_requests
+                WHERE id = ?
+            `).get(request.id);
+
+            await updateRequestPanel(updatedRequest, getAfkConfig(interaction.guildId));
+
+            await interaction.channel.send({
+                content:
+                    (isAdd
+                        ? `📥 <@${interaction.user.id}> hat **${change}** Spawner zum Auftrag hinzugefügt.`
+                        : `📤 <@${interaction.user.id}> hat **${change}** Spawner zurückgeholt.`) +
+                    ` Neue Anzahl: **${newAmount}**`
+            });
+
+            return interaction.reply({
+                content: `✅ Die Anzahl wurde auf **${newAmount}** geändert!`,
+                flags: MessageFlags.Ephemeral
+            });
+        }
+
+        if (
+            interaction.isButton() &&
+            interaction.customId === 'afk_payment_received'
+        ) {
+            if (!hasAfkServiceAccess(interaction.member)) {
+                return interaction.reply({
+                    content: '❌ Nur AFKer dürfen diesen Button benutzen!',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            const request = getRequestByThread(interaction.guildId, interaction.channelId);
+
+            if (!request) {
+                return interaction.reply({
+                    content: '❌ In diesem Channel wurde kein AFK-Auftrag gefunden!',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            if (request.claimed_by && request.claimed_by !== interaction.user.id) {
+                return interaction.reply({
+                    content: `❌ Nur der zugehörige AFKer (<@${request.claimed_by}>) kann das Payment bestätigen!`,
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            if (request.paid) {
+                return interaction.reply({
+                    content: 'ℹ️ Das Payment wurde bereits bestätigt!',
+                    flags: MessageFlags.Ephemeral
+                });
+            }
+
+            db.prepare(`
+                UPDATE afk_requests
+                SET paid = 1
+                WHERE id = ?
+            `).run(request.id);
+
+            const updatedRequest = db.prepare(`
+                SELECT *
+                FROM afk_requests
+                WHERE id = ?
+            `).get(request.id);
+
+            await updateRequestPanel(updatedRequest, getAfkConfig(interaction.guildId));
+
             await interaction.channel.send({
                 content:
                     `💰 <@${request.user_id}> Du hast dein Payment für deinen AFK-Auftrag **erhalten**!\n` +
                     `> Minecraft-Name: ${request.minecraft_name}\n` +
-                    `> Bei Fragen zu deinem Auftrag wende dich einfach hier im Ticket an uns.`
+                    `> Bestätigt von: <@${interaction.user.id}>`
             });
 
             return interaction.reply({
@@ -530,20 +760,23 @@ client.on(Events.InteractionCreate, async (interaction) => {
         ) {
             if (!hasAfkServiceAccess(interaction.member)) {
                 return interaction.reply({
-                    content: '❌ Du hast keine Berechtigung dafür!',
+                    content: '❌ Nur AFKer dürfen dieses Ticket schließen!',
                     flags: MessageFlags.Ephemeral
                 });
             }
 
             await interaction.reply({
-                content: `🔒 Dieses Ticket wird von <@${interaction.user.id}> geschlossen.`,
+                content: `🔒 Dieses Ticket wird von <@${interaction.user.id}> in **5 Sekunden** geschlossen...`
             });
 
-            try {
-                await interaction.channel.setLocked(true);
-            } catch {}
-
-            await interaction.channel.setArchived(true, 'Ticket geschlossen');
+            setTimeout(async () => {
+                try {
+                    const channel = await client.channels.fetch(interaction.channelId);
+                    await channel.setArchived(true, 'Ticket geschlossen');
+                } catch (error) {
+                    console.error('Fehler beim Schließen des Tickets:', error);
+                }
+            }, 5000);
 
             return;
         }
@@ -670,27 +903,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             `).run(interaction.guildId, splitPercent / 100);
 
             const config = getAfkConfig(interaction.guildId);
-
-            const requests = db.prepare(`
-                SELECT *
-                FROM afk_requests
-                WHERE guild_id = ? AND panel_message_id IS NOT NULL
-            `).all(interaction.guildId);
-
-            let updatedCount = 0;
-
-            for (const request of requests) {
-                try {
-                    const thread = await client.channels.fetch(request.thread_id);
-                    const message = await thread.messages.fetch(request.panel_message_id);
-
-                    await message.edit({
-                        components: buildAfkRequestPanel(request, config)
-                    });
-
-                    updatedCount++;
-                } catch {}
-            }
+            const updatedCount = await updateAllRequestPanels(interaction.guildId, config);
 
             return interaction.reply({
                 content:
@@ -722,27 +935,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             `).run(interaction.guildId, durchschnitt);
 
             const config = getAfkConfig(interaction.guildId);
-
-            const requests = db.prepare(`
-                SELECT *
-                FROM afk_requests
-                WHERE guild_id = ? AND panel_message_id IS NOT NULL
-            `).all(interaction.guildId);
-
-            let updatedCount = 0;
-
-            for (const request of requests) {
-                try {
-                    const thread = await client.channels.fetch(request.thread_id);
-                    const message = await thread.messages.fetch(request.panel_message_id);
-
-                    await message.edit({
-                        components: buildAfkRequestPanel(request, config)
-                    });
-
-                    updatedCount++;
-                } catch {}
-            }
+            const updatedCount = await updateAllRequestPanels(interaction.guildId, config);
 
             return interaction.reply({
                 content:
