@@ -532,7 +532,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             );
 
             await interaction.deferReply({
-                flags: MessageFlags.Ephemeral
+                flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
             });
 
             const thread = await interaction.channel.threads.create({
