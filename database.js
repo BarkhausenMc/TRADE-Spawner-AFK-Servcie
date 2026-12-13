@@ -17,6 +17,12 @@ db.exec(`
         message_id TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS admin_panels (
+        guild_id TEXT PRIMARY KEY,
+        channel_id TEXT NOT NULL,
+        message_id TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS afk_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     guild_id TEXT NOT NULL,
@@ -32,6 +38,22 @@ db.exec(`
         guild_id TEXT PRIMARY KEY,
         customer_split REAL NOT NULL DEFAULT 0.8,
         day_average REAL
+    );
+
+    CREATE TABLE IF NOT EXISTS log_channels (
+        guild_id TEXT PRIMARY KEY,
+        channel_id TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS payment_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id TEXT NOT NULL,
+        request_id INTEGER NOT NULL,
+        afker_id TEXT NOT NULL,
+        customer_id TEXT NOT NULL,
+        customer_amount REAL,
+        afker_amount REAL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 `);
 
@@ -49,6 +71,14 @@ try {
 
 try {
     db.exec(`ALTER TABLE afk_requests ADD COLUMN paid INTEGER NOT NULL DEFAULT 0;`);
+} catch {}
+
+try {
+    db.exec(`ALTER TABLE afk_requests ADD COLUMN pfand_amount REAL;`);
+} catch {}
+
+try {
+    db.exec(`ALTER TABLE spawners ADD COLUMN price REAL;`);
 } catch {}
 
 export default db;

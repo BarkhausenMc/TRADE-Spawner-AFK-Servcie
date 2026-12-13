@@ -50,6 +50,26 @@ const commands = [
 
     .addSubcommand(subcommand =>
         subcommand
+            .setName('set-spawner-price')
+            .setDescription('Legt den Preis pro Spawner fest (Grundlage für das Pfand)')
+            .addStringOption(option =>
+                option
+                    .setName('spawner')
+                    .setDescription('Welchen Spawner möchtest du bepreisen?')
+                    .setRequired(true)
+                    .setAutocomplete(true)
+            )
+            .addNumberOption(option =>
+                option
+                    .setName('preis')
+                    .setDescription('Preis pro Spawner in Bones')
+                    .setRequired(true)
+                    .setMinValue(0)
+            )
+    )
+
+    .addSubcommand(subcommand =>
+        subcommand
             .setName('set-afker-split')
             .setDescription('Legt fest, wie viel der Kunde vom Verdienst bekommt (Standard: 80%)')
             .addNumberOption(option =>
@@ -73,6 +93,37 @@ const commands = [
                     .setRequired(true)
                     .setMinValue(0)
             )
+    )
+
+    .addSubcommand(subcommand =>
+        subcommand
+            .setName('set-log-channel')
+            .setDescription('Setzt den Log-Channel für wichtige Ereignisse')
+            .addChannelOption(option =>
+                option
+                    .setName('channel')
+                    .setDescription('Der Log-Channel')
+                    .setRequired(true)
+                    .addChannelTypes(0)
+            )
+    )
+
+  ,
+
+  new SlashCommandBuilder()
+    .setName('afk-admin')
+    .setDescription('Admin-Bereich für den AFK Service')
+
+    .addSubcommand(subcommand =>
+        subcommand
+            .setName('panel')
+            .setDescription('Postet das Admin-Panel mit allen Kennzahlen')
+    )
+
+    .addSubcommand(subcommand =>
+        subcommand
+            .setName('stats')
+            .setDescription('Zeigt die AFKer-Statistiken')
     )
 
 ].map(command => (command.toJSON ? command.toJSON() : command));
