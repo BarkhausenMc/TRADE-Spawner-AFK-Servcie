@@ -878,13 +878,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 );
 
                 return interaction.editReply({
-                    components: [simpleContainer('✅ Du hast den Auftrag freigegeben!')]
+                    content: '✅ Du hast den Auftrag freigegeben!'
                 });
             }
 
             if (request.claimed_by) {
                 return interaction.editReply({
-                    components: [simpleContainer(`❌ Dieser Auftrag ist bereits von <@${request.claimed_by}> geclaimt!`)]
+                    content: `❌ Dieser Auftrag ist bereits von <@${request.claimed_by}> geclaimt!`
                 });
             }
 
@@ -911,7 +911,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             );
 
             return interaction.editReply({
-                components: [simpleContainer('✅ Du hast den Auftrag erfolgreich geclaimt!')]
+                content: '✅ Du hast den Auftrag erfolgreich geclaimt!'
             });
         }
 
@@ -1016,7 +1016,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             await updateAdminPanel(interaction.guildId);
 
-            return replyInfo(interaction, `✅ Die Anzahl wurde auf **${newAmount}** geändert!`);
+            return interaction.editReply({
+                content: `✅ Die Anzahl wurde auf **${newAmount}** geändert!`
+            });
         }
 
                 if (
@@ -1039,13 +1041,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             if (request.claimed_by && request.claimed_by !== interaction.user.id) {
                 return interaction.editReply({
-                    components: [simpleContainer(`❌ Nur der zugehörige AFKer (<@${request.claimed_by}>) kann das Payment bestätigen!`)]
+                    content: `❌ Nur der zugehörige AFKer (<@${request.claimed_by}>) kann das Payment bestätigen!`
                 });
             }
 
             if (request.paid) {
                 return interaction.editReply({
-                    components: [simpleContainer('ℹ️ Das heutige Payment wurde bereits bestätigt!')]
+                    content: 'ℹ️ Das heutige Payment wurde bereits bestätigt!'
                 });
             }
 
@@ -1123,7 +1125,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
             );
 
             return interaction.editReply({
-                components: [simpleContainer('✅ Der Kunde wurde über sein Payment informiert!')]
+                content: '✅ Der Kunde wurde über sein Payment informiert!'
             });
         }
 
