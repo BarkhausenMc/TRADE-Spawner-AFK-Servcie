@@ -1159,7 +1159,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             await updateAdminPanel(interaction.guildId);
 
-            return replyInfo(interaction, '✅ Admin-Panel aktualisiert!');
+            return interaction.reply({
+                components: buildAdminPanel(interaction.guildId),
+                flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
+            });
         }
 
         if (
@@ -1405,7 +1408,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             const panelMessage = await interaction.channel.send({
                 components: buildAdminPanel(interaction.guildId),
-                flags: MessageFlags.IsComponentsV2
+                flags: MessageFlags.IsComponentsV2 | MessageFlags.IsComponentsV2
             });
 
             db.prepare(`
@@ -1438,7 +1441,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             await interaction.channel.send({
                 components: buildAfkStats(interaction.guildId),
-                flags: MessageFlags.IsComponentsV2
+                flags: MessageFlags.IsComponentsV2 | MessageFlags.IsComponentsV2
             });
 
             return replyInfo(interaction, '✅ AFKer-Statistiken wurden gepostet!');
