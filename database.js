@@ -24,14 +24,14 @@ db.exec(`
     );
 
     CREATE TABLE IF NOT EXISTS afk_requests (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    guild_id TEXT NOT NULL,
-    user_id TEXT NOT NULL,
-    minecraft_name TEXT NOT NULL,
-    spawner_id INTEGER NOT NULL,
-    amount INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending',
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        minecraft_name TEXT NOT NULL,
+        spawner_id INTEGER NOT NULL,
+        amount INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
     CREATE TABLE IF NOT EXISTS afk_config (
@@ -53,6 +53,21 @@ db.exec(`
         customer_id TEXT NOT NULL,
         customer_amount REAL,
         afker_amount REAL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS pending_changes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id TEXT NOT NULL,
+        request_id INTEGER NOT NULL,
+        type TEXT NOT NULL,
+        amount INTEGER,
+        new_amount INTEGER,
+        new_pfand REAL,
+        requested_by TEXT NOT NULL,
+        customer_confirmed INTEGER NOT NULL DEFAULT 0,
+        afker_confirmed INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'pending',
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 `);
@@ -78,11 +93,30 @@ try {
 } catch {}
 
 try {
+    db.exec(`ALTER TABLE afk_requests ADD COLUMN status TEXT NOT NULL DEFAULT 'active';`);
+} catch {}
+
+try {
     db.exec(`ALTER TABLE spawners ADD COLUMN price REAL;`);
 } catch {}
 
 try {
     db.exec(`ALTER TABLE spawners ADD COLUMN min_amount INTEGER;`);
 } catch {}
+
+db.prepare(`
+    UPDATE afk_requests
+    SET status = 'active'
+    WHERE status IS NULL OR status NOT IN ('active', 'returned')
+`).run();
+
+db.prepare(`
+    UPDATE pending_changes
+    SET status = 'rejected'
+    WHERE status = 'pending'
+      AND request_id IN (
+          SELECT id FROM afk_requests WHERE status = 'returned'
+      )
+`).run();
 
 export default db;
