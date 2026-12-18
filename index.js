@@ -106,6 +106,14 @@ function getPendingChange(requestId) {
     `).get(requestId);
 }
 
+function getPendingChangeById(id) {
+    return db.prepare(`
+        SELECT *
+        FROM pending_changes
+        WHERE id = ?
+    `).get(id);
+}
+
 function isResponsibleAfker(request, member) {
     if (!hasAfkServiceAccess(member)) {
         return false;
@@ -226,7 +234,7 @@ function createSpawnerAFKPanel(guildId) {
     return [container, button];
 }
 
-function buildAfkRequestPanel(request, config) {
+function buildRequestPanelText(request, config) {
     const spawner = db.prepare(`
         SELECT id, emoji, name, price
         FROM spawners
@@ -294,38 +302,45 @@ function buildAfkRequestPanel(request, config) {
         }
     }
 
-    const container = new ContainerBuilder()
-        .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(
-                '# 💤 Spawner AFK Auftrag'
+    return {
+        container: new ContainerBuilder()
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(
+                    '# 💤 Spawner AFK Auftrag'
+                )
             )
-        )
-        .addSeparatorComponents(
-            new SeparatorBuilder().setDivider(true)
-        )
-        .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(
-                `> **Ersteller:** <@${request.user_id}>\n` +
-                `> **Minecraft-Name:** ${request.minecraft_name}\n` +
-                `> **Spawner-Art:** ${spawner.emoji} ${spawner.name}\n` +
-                `> **Anzahl:** ${request.amount}\n` +
-                pfandText +
-                `> **Split:** Kunde ${splitPercent}% / AFKer ${100 - splitPercent}%\n` +
-                claimedText + '\n' +
-                statusText + '\n' +
-                paymentText +
-                pendingText
+            .addSeparatorComponents(
+                new SeparatorBuilder().setDivider(true)
             )
-        )
-        .addSeparatorComponents(
-            new SeparatorBuilder().setDivider(true)
-        )
-        .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(verdienstText)
-        )
-        .addSeparatorComponents(
-            new SeparatorBuilder().setDivider(true)
-        );
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(
+                    `> **Ersteller:** <@${request.user_id}>\n` +
+                    `> **Minecraft-Name:** ${request.minecraft_name}\n` +
+                    `> **Spawner-Art:** ${spawner.emoji} ${spawner.name}\n` +
+                    `> **Anzahl:** ${request.amount}\n` +
+                    pfandText +
+                    `> **Split:** Kunde ${splitPercent}% / AFKer ${100 - splitPercent}%\n` +
+                    claimedText + '\n' +
+                    statusText + '\n' +
+                    paymentText +
+                    pendingText
+                )
+            )
+            .addSeparatorComponents(
+                new SeparatorBuilder().setDivider(true)
+            )
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(verdienstText)
+            )
+            .addSeparatorComponents(
+                new SeparatorBuilder().setDivider(true)
+            ),
+        isReturned
+    };
+}
+
+function buildAfkRequestPanel(request, config) {
+    const { container, isReturned } = buildRequestPanelText(request, config);
 
     const components = [container];
 
@@ -371,16 +386,7 @@ function buildAfkRequestPanel(request, config) {
                     .setStyle(ButtonStyle.Danger)
             );
 
-        const actionRow3 = new ActionRowBuilder()
-            .addComponents(
-                new ButtonBuilder()
-                    .setCustomId('afk_swapper_return')
-                    .setLabel('Spawner per Swapper zurück')
-                    .setEmoji('🔄')
-                    .setStyle(ButtonStyle.Secondary)
-            );
-
-        components.push(actionRow1, actionRow2, actionRow3);
+        components.push(actionRow1, actionRow2);
     } else {
         const actionRowClose = new ActionRowBuilder()
             .addComponents(
@@ -394,25 +400,99 @@ function buildAfkRequestPanel(request, config) {
         components.push(actionRowClose);
     }
 
-    if (pendingChange) {
-        const pendingRow = new ActionRowBuilder()
+    return components;
+}
+
+function buildPendingMessage(pending, request) {
+    if (pending.type === 'swapper_return') {
+        const text =
+            `🔄 **Swapper-Return – Auftrag #${request.id}**\n` +
+            `> <@${pending.requested_by}> meldet: **Spawner wurden per Swapper zurückgeholt.**\n` +
+            `> Der Return muss von **Kunde und AFKer** bestätigt werden.\n` +
+            `> **Kunde:** ${pending.customer_confirmed ? '✅ bestätigt' : '⏳ offen'} · **AFKer:** ${pending.afker_confirmed ? '✅ bestätigt' : '⏳ offen'}\n` +
+            `> Kunde: <@${request.user_id}>${request.claimed_by ? ` · AFKer: <@${request.claimed_by}>` : ''}`;
+
+        const row = new ActionRowBuilder()
             .addComponents(
                 new ButtonBuilder()
-                    .setCustomId('afk_confirm_change')
+                    .setCustomId(`afk_pending_confirm:${pending.id}`)
                     .setLabel('Bestätigen')
                     .setEmoji('✅')
                     .setStyle(ButtonStyle.Success),
                 new ButtonBuilder()
-                    .setCustomId('afk_reject_change')
+                    .setCustomId(`afk_pending_reject:${pending.id}`)
                     .setLabel('Ablehnen')
                     .setEmoji('❌')
                     .setStyle(ButtonStyle.Danger)
             );
 
-        components.push(pendingRow);
+        return [simpleContainer(text), row];
     }
 
-    return components;
+    const isAdd = pending.type === 'add';
+    const afkerPing = request.claimed_by
+        ? `<@${request.claimed_by}>`
+        : 'AFKer';
+
+    const text =
+        `${isAdd ? '📥' : '📤'} **Bestandsänderung – Auftrag #${request.id}**\n` +
+        `> <@${pending.requested_by}> hat ${isAdd ? 'eine Hinzufügung von' : 'eine Zurückholung von'} **${pending.amount}** Spawner angefragt.\n` +
+        `> **Neue Anzahl wäre:** **${pending.new_amount}**` +
+        (pending.new_pfand !== null
+            ? `\n> **Neuer Pfand wäre:** **$ ${formatNumber(pending.new_pfand)}**`
+            : '') +
+        `\n> ⏳ ${afkerPing} Bitte bestätige oder lehne die Änderung über die Buttons unten ab.\n` +
+        `> Die Änderung wird erst nach deiner Bestätigung übernommen.`;
+
+    const row = new ActionRowBuilder()
+        .addComponents(
+            new ButtonBuilder()
+                .setCustomId(`afk_pending_confirm:${pending.id}`)
+                .setLabel('Bestätigen')
+                .setEmoji('✅')
+                .setStyle(ButtonStyle.Success),
+            new ButtonBuilder()
+                .setCustomId(`afk_pending_reject:${pending.id}`)
+                .setLabel('Ablehnen')
+                .setEmoji('❌')
+                .setStyle(ButtonStyle.Danger)
+        );
+
+    return [simpleContainer(text), row];
+}
+
+async function updatePendingMessage(guildId, pending, request) {
+    if (!pending.message_id) {
+        return;
+    }
+
+    try {
+        const thread = await client.channels.fetch(request.thread_id);
+        const message = await thread.messages.fetch(pending.message_id);
+
+        await message.edit({
+            components: buildPendingMessage(pending, request)
+        });
+    } catch (error) {
+        console.error('Fehler beim Aktualisieren der Bestätigungsnachricht:', error);
+    }
+}
+
+async function resolvePendingMessage(guildId, pending, request, resultText) {
+    if (!pending.message_id) {
+        return;
+    }
+
+    try {
+        const thread = await client.channels.fetch(request.thread_id);
+        const message = await thread.messages.fetch(pending.message_id);
+
+        await message.edit({
+            components: [simpleContainer(resultText)]
+        });
+    } catch (error) {
+        console.error('Fehler beim Aktualisieren der Bestätigungsnachricht:', error);
+    }
 }
 
 function buildAdminPanel(guildId) {
@@ -722,7 +802,7 @@ async function sendDailyPaymentReminders() {
                 `⏰ <@${request.claimed_by}> Erinnerung: Das Payment für Auftrag **#${request.id}** ist noch ausstehend.\n` +
                 `> Bitte erledige das Payment und klicke anschließend im Ticket auf \`💰 Payment erhalten\`, damit <@${request.user_id}> benachrichtigt wird.` +
                 (hasPendingChange
-                    ? `\n> ⚠️ Außerdem wartet noch eine Bestandsänderung auf deine Bestätigung (\`✅ Bestätigen\`).`
+                    ? `\n> ⚠️ Außerdem wartet noch eine Bestätigung auf der letzten Bestandsänderungs-Nachricht.`
                     : '')
             );
 
@@ -1019,11 +1099,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             const config = getAfkConfig(interaction.guildId);
 
-            const request = db.prepare(`
-                SELECT *
-                FROM afk_requests
-                WHERE id = ?
-            `).get(result.lastInsertRowid);
+            const request = getRequestById(result.lastInsertRowid);
 
             const panelMessage = await thread.send({
                 components: buildAfkRequestPanel(request, config),
@@ -1130,16 +1206,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
         if (
             interaction.isButton() &&
-            (
-                interaction.customId === 'afk_add_spawner' ||
-                interaction.customId === 'afk_return_spawner'
-            )
+            interaction.customId === 'afk_add_spawner'
         ) {
-            const isAdd = interaction.customId === 'afk_add_spawner';
-
             const modal = new ModalBuilder()
-                .setCustomId(isAdd ? 'afk_change_amount_add' : 'afk_change_amount_return')
-                .setTitle(isAdd ? 'Spawner Hinzufügen' : 'Spawner Zurückholen')
+                .setCustomId('afk_change_amount_add')
+                .setTitle('Spawner Hinzufügen')
 
                 .addLabelComponents(
                     new LabelBuilder()
@@ -1158,14 +1229,91 @@ client.on(Events.InteractionCreate, async (interaction) => {
         }
 
         if (
-            interaction.isModalSubmit() &&
-            (
-                interaction.customId === 'afk_change_amount_add' ||
-                interaction.customId === 'afk_change_amount_return'
-            )
+            interaction.isButton() &&
+            interaction.customId === 'afk_return_spawner'
         ) {
-            const isAdd = interaction.customId === 'afk_change_amount_add';
+            const request = getRequestByThread(interaction.guildId, interaction.channelId);
 
+            if (!request) {
+                return replyInfo(interaction, '❌ In diesem Channel wurde kein AFK-Auftrag gefunden!');
+            }
+
+            if (request.status === 'returned') {
+                return replyInfo(interaction, 'ℹ️ Die Spawner wurden bereits als zurückgegeben markiert!');
+            }
+
+            const isCustomer = interaction.user.id === request.user_id;
+            const isAfker = isResponsibleAfker(request, interaction.member);
+
+            if (!isCustomer && !isAfker) {
+                return replyInfo(interaction, '❌ Nur der Kunde oder der zuständige AFKer dürfen den Swapper-Return melden!');
+            }
+
+            const existingPending = getPendingChange(request.id);
+
+            if (existingPending) {
+                return replyInfo(interaction, '⏳ Es gibt bereits einen ausstehenden Antrag. Bitte warte auf dessen Abschluss.');
+            }
+
+            await interaction.deferReply({
+                flags: MessageFlags.Ephemeral
+            });
+
+            const result = db.prepare(`
+                INSERT INTO pending_changes (
+                    guild_id,
+                    request_id,
+                    type,
+                    amount,
+                    new_amount,
+                    new_pfand,
+                    requested_by,
+                    customer_confirmed,
+                    afker_confirmed,
+                    status
+                )
+                VALUES (?, ?, 'swapper_return', NULL, ?, NULL, ?, ?, ?, 'pending')
+            `).run(
+                interaction.guildId,
+                request.id,
+                request.amount,
+                interaction.user.id,
+                isCustomer ? 1 : 0,
+                isAfker ? 1 : 0
+            );
+
+            const pending = getPendingChangeById(result.lastInsertRowid);
+
+            const pendingMessage = await interaction.channel.send({
+                components: buildPendingMessage(pending, request),
+                flags: MessageFlags.IsComponentsV2
+            });
+
+            db.prepare(`
+                UPDATE pending_changes
+                SET message_id = ?
+                WHERE id = ?
+            `).run(pendingMessage.id, pending.id);
+
+            pending.message_id = pendingMessage.id;
+
+            const updatedRequest = getRequestById(request.id);
+
+            await updateRequestPanel(updatedRequest, getAfkConfig(interaction.guildId));
+
+            await sendLog(interaction.guildId,
+                `🔄 Auftrag **#${request.id}**: Swapper-Return gemeldet von <@${interaction.user.id}>.`
+            );
+
+            return interaction.editReply({
+                content: '✅ Deine Meldung wurde gespeichert. Kunde und AFKer müssen den Swapper-Return über die Buttons in der neuen Nachricht bestätigen.'
+            });
+        }
+
+        if (
+            interaction.isModalSubmit() &&
+            interaction.customId === 'afk_change_amount_add'
+        ) {
             const request = getRequestByThread(interaction.guildId, interaction.channelId);
 
             if (!request) {
@@ -1192,18 +1340,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 return replyInfo(interaction, '⏳ Es gibt bereits eine ausstehende Änderung. Bitte warte auf die Bestätigung durch den zuständigen AFKer!');
             }
 
-            let newAmount;
-
-            if (isAdd) {
-                newAmount = request.amount + change;
-            } else {
-                newAmount = request.amount - change;
-
-                if (newAmount < 1) {
-                    return replyInfo(interaction, '❌ Es muss mindestens 1 Spawner im Auftrag bleiben!');
-                }
-            }
-
+            const newAmount = request.amount + change;
             const price = spawnerPriceFor(request.spawner_id);
             const newPfand = calculatePfand(newAmount, price);
 
@@ -1211,7 +1348,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 flags: MessageFlags.Ephemeral
             });
 
-            db.prepare(`
+            const result = db.prepare(`
                 INSERT INTO pending_changes (
                     guild_id,
                     request_id,
@@ -1224,130 +1361,62 @@ client.on(Events.InteractionCreate, async (interaction) => {
                     afker_confirmed,
                     status
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                VALUES (?, ?, 'add', ?, ?, ?, ?, ?, 0, 'pending')
             `).run(
                 interaction.guildId,
                 request.id,
-                isAdd ? 'add' : 'return',
                 change,
                 newAmount,
                 newPfand,
                 interaction.user.id,
-                interaction.user.id === request.user_id ? 1 : 0,
-                0
+                interaction.user.id === request.user_id ? 1 : 0
             );
+
+            const pending = getPendingChangeById(result.lastInsertRowid);
+
+            const pendingMessage = await interaction.channel.send({
+                components: buildPendingMessage(pending, request),
+                flags: MessageFlags.IsComponentsV2
+            });
+
+            db.prepare(`
+                UPDATE pending_changes
+                SET message_id = ?
+                WHERE id = ?
+            `).run(pendingMessage.id, pending.id);
+
+            pending.message_id = pendingMessage.id;
 
             const updatedRequest = getRequestById(request.id);
 
             await updateRequestPanel(updatedRequest, getAfkConfig(interaction.guildId));
 
-            const afkerPing = request.claimed_by
-                ? `<@${request.claimed_by}>`
-                : 'AFKer';
-
-            await sendMessage(interaction.channel,
-                `${isAdd ? '📥' : '📤'} <@${interaction.user.id}> hat ${isAdd ? 'eine Hinzufügung von' : 'eine Zurückholung von'} **${change}** Spawner angefragt.\n` +
-                `> **Neue Anzahl wäre:** **${newAmount}**` +
-                (newPfand !== null
-                    ? `\n> **Neuer Pfand wäre:** **$ ${formatNumber(newPfand)}**`
-                    : '') +
-                `\n> ⏳ ${afkerPing} Bitte bestätige oder lehne die Änderung über die Buttons im Panel ab.` +
-                `\n> Die Änderung wird erst nach deiner Bestätigung übernommen.`
-            );
-
             await sendLog(interaction.guildId,
-                `${isAdd ? '📥' : '📤'} Auftrag **#${request.id}**: ${isAdd ? '+' : '-'}${change} Spawner (ausstehend) durch <@${interaction.user.id}> → neue Anzahl **${newAmount}**` +
+                `📥 Auftrag **#${request.id}**: +${change} Spawner (ausstehend) durch <@${interaction.user.id}> → neue Anzahl **${newAmount}**` +
                 (newPfand !== null ? ` · neuer Pfand **${formatNumber(newPfand)} Bones**` : '') +
                 `.`
             );
 
             return interaction.editReply({
-                content: `⏳ Die Änderung wurde angelegt und wartet auf die Bestätigung durch den zuständigen AFKer.`
+                content: '⏳ Die Änderung wurde angelegt und wartet auf die Bestätigung durch den zuständigen AFKer.'
             });
         }
 
         if (
             interaction.isButton() &&
-            interaction.customId === 'afk_swapper_return'
+            interaction.customId.startsWith('afk_pending_confirm:')
         ) {
-            const request = getRequestByThread(interaction.guildId, interaction.channelId);
+            const pendingId = Number(interaction.customId.split(':')[1]);
+            const pending = getPendingChangeById(pendingId);
 
-            if (!request) {
-                return replyInfo(interaction, '❌ In diesem Channel wurde kein AFK-Auftrag gefunden!');
+            if (!pending || pending.status !== 'pending') {
+                return replyInfo(interaction, '❌ Diese Änderung ist nicht mehr offen!');
             }
 
-            if (request.status === 'returned') {
-                return replyInfo(interaction, 'ℹ️ Die Spawner wurden bereits als zurückgegeben markiert!');
-            }
+            const request = getRequestById(pending.request_id);
 
-            const isCustomer = interaction.user.id === request.user_id;
-            const isAfker = isResponsibleAfker(request, interaction.member);
-
-            if (!isCustomer && !isAfker) {
-                return replyInfo(interaction, '❌ Nur der Kunde oder der zuständige AFKer dürfen den Swapper-Return melden!');
-            }
-
-            const existingPending = getPendingChange(request.id);
-
-            if (existingPending) {
-                return replyInfo(interaction, '⏳ Es gibt bereits einen ausstehenden Antrag. Bitte bestätige oder lehne diesen zuerst ab.');
-            }
-
-            db.prepare(`
-                INSERT INTO pending_changes (
-                    guild_id,
-                    request_id,
-                    type,
-                    amount,
-                    new_amount,
-                    new_pfand,
-                    requested_by,
-                    customer_confirmed,
-                    afker_confirmed,
-                    status
-                )
-                VALUES (?, ?, 'swapper_return', NULL, ?, NULL, ?, ?, ?, 'pending')
-            `).run(
-                interaction.guildId,
-                request.id,
-                request.amount,
-                interaction.user.id,
-                isCustomer ? 1 : 0,
-                isAfker ? 1 : 0
-            );
-
-            const updatedRequest = getRequestById(request.id);
-
-            await updateRequestPanel(updatedRequest, getAfkConfig(interaction.guildId));
-
-            await sendMessage(interaction.channel,
-                `🔄 <@${interaction.user.id}> meldet: **Spawner wurden per Swapper zurückgeholt.**\n` +
-                `> Der Return muss von **Kunde und AFKer** bestätigt werden (` +
-                `${isCustomer ? 'Kunde: ✅' : 'Kunde: ⏳'} · ${isAfker ? 'AFKer: ✅' : 'AFKer: ⏳'}).\n` +
-                `> Bitte über die Buttons im Panel bestätigen.`
-            );
-
-            await sendLog(interaction.guildId,
-                `🔄 Auftrag **#${request.id}**: Swapper-Return gemeldet von <@${interaction.user.id}>.`
-            );
-
-            return replyInfo(interaction, '✅ Deine Meldung wurde gespeichert. Die Gegenseite muss jetzt bestätigen.');
-        }
-
-        if (
-            interaction.isButton() &&
-            interaction.customId === 'afk_confirm_change'
-        ) {
-            const request = getRequestByThread(interaction.guildId, interaction.channelId);
-
-            if (!request) {
-                return replyInfo(interaction, '❌ In diesem Channel wurde kein AFK-Auftrag gefunden!');
-            }
-
-            const pendingChange = getPendingChange(request.id);
-
-            if (!pendingChange) {
-                return replyInfo(interaction, '❌ Es gibt keine ausstehende Änderung mehr!');
+            if (!request || request.thread_id !== interaction.channelId) {
+                return replyInfo(interaction, '❌ Diese Änderung gehört nicht zu diesem Ticket!');
             }
 
             await interaction.deferReply({
@@ -1357,14 +1426,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
             const isCustomer = interaction.user.id === request.user_id;
             const isAfker = isResponsibleAfker(request, interaction.member);
 
-            if (pendingChange.type === 'swapper_return') {
+            if (pending.type === 'swapper_return') {
                 if (!isCustomer && !isAfker) {
                     return interaction.editReply({
                         content: '❌ Nur der Kunde oder der zuständige AFKer dürfen diesen Antrag bestätigen!'
                     });
                 }
 
-                if ((isCustomer && pendingChange.customer_confirmed) || (isAfker && pendingChange.afker_confirmed)) {
+                if ((isCustomer && pending.customer_confirmed) || (isAfker && pending.afker_confirmed)) {
                     return interaction.editReply({
                         content: 'ℹ️ Du hast diesen Antrag bereits bestätigt. Warte auf die Bestätigung der Gegenseite.'
                     });
@@ -1375,20 +1444,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
                         UPDATE pending_changes
                         SET customer_confirmed = 1
                         WHERE id = ?
-                    `).run(pendingChange.id);
+                    `).run(pending.id);
                 } else {
                     db.prepare(`
                         UPDATE pending_changes
                         SET afker_confirmed = 1
                         WHERE id = ?
-                    `).run(pendingChange.id);
+                    `).run(pending.id);
                 }
 
-                const updatedPending = db.prepare(`
-                    SELECT *
-                    FROM pending_changes
-                    WHERE id = ?
-                `).get(pendingChange.id);
+                const updatedPending = getPendingChangeById(pending.id);
 
                 if (updatedPending.customer_confirmed && updatedPending.afker_confirmed) {
                     db.prepare(`
@@ -1401,7 +1466,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
                         UPDATE pending_changes
                         SET status = 'confirmed'
                         WHERE id = ?
-                    `).run(pendingChange.id);
+                    `).run(pending.id);
 
                     const returnedRequest = getRequestById(request.id);
 
@@ -1411,7 +1476,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
                         ? `<@${request.claimed_by}>`
                         : 'AFKer';
 
-                    await sendMessage(interaction.channel,
+                    await resolvePendingMessage(interaction.guildId, updatedPending, returnedRequest,
                         `✅ **Swapper-Return bestätigt – Auftrag #${request.id}**\n` +
                         `> Die Spawner von <@${request.user_id}> wurden zurückgegeben.\n` +
                         `> **Kein Payment mehr erforderlich.**\n` +
@@ -1435,6 +1500,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 const updatedRequest = getRequestById(request.id);
 
                 await updateRequestPanel(updatedRequest, getAfkConfig(interaction.guildId));
+                await updatePendingMessage(interaction.guildId, updatedPending, updatedRequest);
 
                 await sendMessage(interaction.channel,
                     `✅ <@${interaction.user.id}> hat den Swapper-Return bestätigt. Es fehlt noch die Bestätigung der Gegenseite.`
@@ -1455,65 +1521,62 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 UPDATE pending_changes
                 SET afker_confirmed = 1, status = 'confirmed'
                 WHERE id = ?
-            `).run(pendingChange.id);
+            `).run(pending.id);
 
             db.prepare(`
                 UPDATE afk_requests
                 SET amount = ?, pfand_amount = ?
                 WHERE id = ?
-            `).run(pendingChange.new_amount, pendingChange.new_pfand, request.id);
+            `).run(pending.new_amount, pending.new_pfand, request.id);
 
             const updatedRequest = getRequestById(request.id);
 
             await updateRequestPanel(updatedRequest, getAfkConfig(interaction.guildId));
 
-            const isAdd = pendingChange.type === 'add';
-
-            await sendMessage(interaction.channel,
-                `✅ <@${interaction.user.id}> hat die Bestandsänderung bestätigt.\n` +
-                (isAdd
-                    ? `📥 **${pendingChange.amount}** Spawner wurden zum Auftrag hinzugefügt.`
-                    : `📤 **${pendingChange.amount}** Spawner wurden zurückgeholt.`) +
-                `\n> **Neue Anzahl:** **${pendingChange.new_amount}**` +
-                (pendingChange.new_pfand !== null
-                    ? `\n> **Neuer Pfand:** **$ ${formatNumber(pendingChange.new_pfand)}**`
+            await resolvePendingMessage(interaction.guildId, pending, updatedRequest,
+                `✅ **Bestandsänderung bestätigt – Auftrag #${request.id}**\n` +
+                `> <@${interaction.user.id}> hat **+${pending.amount}** Spawner bestätigt.\n` +
+                `> **Neue Anzahl:** **${pending.new_amount}**` +
+                (pending.new_pfand !== null
+                    ? `\n> **Neuer Pfand:** **$ ${formatNumber(pending.new_pfand)}**`
                     : '') +
                 `\n> <@${request.user_id}> Deine Änderung wurde übernommen.`
             );
 
             await sendLog(interaction.guildId,
-                `✅ Auftrag **#${request.id}**: ${isAdd ? '+' : '-'}${pendingChange.amount} Spawner bestätigt durch <@${interaction.user.id}> → neue Anzahl **${pendingChange.new_amount}**` +
-                (pendingChange.new_pfand !== null ? ` · neuer Pfand **${formatNumber(pendingChange.new_pfand)} Bones**` : '') +
+                `✅ Auftrag **#${request.id}**: +${pending.amount} Spawner bestätigt durch <@${interaction.user.id}> → neue Anzahl **${pending.new_amount}**` +
+                (pending.new_pfand !== null ? ` · neuer Pfand **${formatNumber(pending.new_pfand)} Bones**` : '') +
                 `.`
             );
 
             await updateAdminPanel(interaction.guildId);
 
             return interaction.editReply({
-                content: `✅ Die Änderung wurde übernommen. Neue Anzahl: **${pendingChange.new_amount}**`
+                content: `✅ Die Änderung wurde übernommen. Neue Anzahl: **${pending.new_amount}**`
             });
         }
 
         if (
             interaction.isButton() &&
-            interaction.customId === 'afk_reject_change'
+            interaction.customId.startsWith('afk_pending_reject:')
         ) {
-            const request = getRequestByThread(interaction.guildId, interaction.channelId);
+            const pendingId = Number(interaction.customId.split(':')[1]);
+            const pending = getPendingChangeById(pendingId);
 
-            if (!request) {
-                return replyInfo(interaction, '❌ In diesem Channel wurde kein AFK-Auftrag gefunden!');
+            if (!pending || pending.status !== 'pending') {
+                return replyInfo(interaction, '❌ Diese Änderung ist nicht mehr offen!');
             }
 
-            const pendingChange = getPendingChange(request.id);
+            const request = getRequestById(pending.request_id);
 
-            if (!pendingChange) {
-                return replyInfo(interaction, '❌ Es gibt keine ausstehende Änderung mehr!');
+            if (!request || request.thread_id !== interaction.channelId) {
+                return replyInfo(interaction, '❌ Diese Änderung gehört nicht zu diesem Ticket!');
             }
 
             const isCustomer = interaction.user.id === request.user_id;
             const isAfker = isResponsibleAfker(request, interaction.member);
 
-            if (!isAfker && !(pendingChange.type === 'swapper_return' && isCustomer)) {
+            if (!isAfker && !(pending.type === 'swapper_return' && isCustomer)) {
                 return replyInfo(interaction, '❌ Nur der zuständige AFKer darf diese Änderung ablehnen!');
             }
 
@@ -1521,21 +1584,22 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 UPDATE pending_changes
                 SET status = 'rejected'
                 WHERE id = ?
-            `).run(pendingChange.id);
+            `).run(pending.id);
 
             const updatedRequest = getRequestById(request.id);
 
             await updateRequestPanel(updatedRequest, getAfkConfig(interaction.guildId));
 
-            await sendMessage(interaction.channel,
-                `❌ <@${interaction.user.id}> hat die ausstehende Änderung abgelehnt. Der Bestand bleibt bei **${request.amount}** Spawnern.`
+            await resolvePendingMessage(interaction.guildId, pending, updatedRequest,
+                `❌ **Antrag abgelehnt – Auftrag #${request.id}**\n` +
+                `> <@${interaction.user.id}> hat den Antrag abgelehnt. Der Bestand bleibt bei **${request.amount}** Spawnern.`
             );
 
             await sendLog(interaction.guildId,
-                `❌ Auftrag **#${request.id}**: Ausstehende Änderung abgelehnt durch <@${interaction.user.id}>.`
+                `❌ Auftrag **#${request.id}**: Ausstehender Antrag abgelehnt durch <@${interaction.user.id}>.`
             );
 
-            return replyInfo(interaction, '✅ Die Änderung wurde abgelehnt.');
+            return replyInfo(interaction, '✅ Der Antrag wurde abgelehnt.');
         }
 
         if (

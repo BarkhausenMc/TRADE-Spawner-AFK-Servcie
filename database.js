@@ -68,6 +68,7 @@ db.exec(`
         customer_confirmed INTEGER NOT NULL DEFAULT 0,
         afker_confirmed INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT 'pending',
+        message_id TEXT,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 `);
@@ -104,19 +105,8 @@ try {
     db.exec(`ALTER TABLE spawners ADD COLUMN min_amount INTEGER;`);
 } catch {}
 
-db.prepare(`
-    UPDATE afk_requests
-    SET status = 'active'
-    WHERE status IS NULL OR status NOT IN ('active', 'returned')
-`).run();
-
-db.prepare(`
-    UPDATE pending_changes
-    SET status = 'rejected'
-    WHERE status = 'pending'
-      AND request_id IN (
-          SELECT id FROM afk_requests WHERE status = 'returned'
-      )
-`).run();
+try {
+    db.exec(`ALTER TABLE pending_changes ADD COLUMN message_id TEXT;`);
+} catch {}
 
 export default db;
