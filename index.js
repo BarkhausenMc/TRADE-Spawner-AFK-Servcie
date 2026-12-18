@@ -230,7 +230,7 @@ function buildAfkRequestPanel(request, config) {
         pfandText = `> **Pfand:** ⚠️ Kein Preis für diese Spawner-Art festgelegt.\n`;
     } else {
         pfandText =
-            `> **Pfand:** ${formatNumber(request.pfand_amount)} Bones (${request.amount} × ${formatNumber(spawner.price)})\n`;
+            `> **Pfand:** $ ${formatNumber(request.pfand_amount)} (${request.amount} × ${formatNumber(spawner.price)})\n`;
     }
 
     const claimedText = request.claimed_by
@@ -830,7 +830,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 `> **Kunde:** <@${interaction.user.id}> (${minecraftName})\n` +
                 `> **Spawner:** ${spawner.emoji} ${spawner.name} × ${amount}\n` +
                 (pfandAmount !== null
-                    ? `> **Pfand:** ${formatNumber(pfandAmount)} Bones`
+                    ? `> **Pfand:** $ ${formatNumber(pfandAmount)}`
                     : `> **Pfand:** ⚠️ Kein Preis festgelegt`) +
                 `\n> **Thread:** <#${thread.id}>`
             );
@@ -1010,7 +1010,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
                     : `📤 <@${interaction.user.id}> hat **${change}** Spawner zurückgeholt.`) +
                 ` Neue Anzahl: **${newAmount}**` +
                 (newPfand !== null
-                    ? `\n> Neuer Pfand: **${formatNumber(newPfand)} Bones**`
+                    ? `\n> Neuer Pfand: **$ ${formatNumber(newPfand)}**`
                     : '')
             );
 
