@@ -191,36 +191,60 @@ async function sendLog(guildId, text) {
 function createSpawnerAFKPanel(guildId) {
     const spawners = getSpawnerPanel(guildId);
 
-    const container = new ContainerBuilder()
-        .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(
-                '# 💤 TRADE Spawner AFK Service 💤'
-            )
+
+const container = new ContainerBuilder()
+    .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+            '# 💤 Spawner AFK Service 💤\n' +
+            '*TRADE (yayk Clan Spawner Trading)*\n' +
+            '||*Nur Trusted AFKer, Faire Splits 💜*||'
         )
-        .addSeparatorComponents(
-            new SeparatorBuilder().setDivider(true)
+    )
+    .addSeparatorComponents(
+        new SeparatorBuilder().setDivider(true)
+    )
+    .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+            '## 📦 Unsere AFK-Spawner\n' +
+            'Du möchtest deine Spawner sicher afkn lassen? Dann bist du hier genau richtig!\n\n' +
+            'Wir bieten aktuell AFK-Service für folgende Spawner an:\n\n' +
+            (
+                spawners.length > 0
+                    ? spawners.map(spawner =>
+                        `> ${spawner.emoji} **${spawner.name}**`
+                    ).join('\n')
+                    : '> ⚠️ Aktuell sind keine Spawner verfügbar.'
+            ) +
+            '\n\n*Alle Spawner werden von unseren Trusted AFKern betreut.*'
         )
-        .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(
-                'Wenn du deine Spawner sicher afkn lassen willst, dann klicke auf den `💤 Spawner AFKn` Button unten\n' +
-                'Diese Spawner-Arten afkn wir für dich:\n' +
-                (
-                    spawners.length > 0
-                        ? spawners.map(spawner =>
-                            `> \`${spawner.emoji} ${spawner.name}\``
-                        ).join('\n')
-                        : '> Aktuell sind keine Spawner verfügbar.'
-                )
-            )
+    )
+    .addSeparatorComponents(
+        new SeparatorBuilder().setDivider(true)
+    )
+    .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+            '## 📖 So funktioniert es\n\n' +
+            '**01 ・ 💤 AFK-Service auswählen**\n' +
+            'Klicke unten auf den Button **Spawner AFKn**.\n\n' +
+            '**02 ・ 📦 Spawner angeben**\n' +
+            'Wähle aus, welche Spawner du afkn lassen möchtest.\n\n' +
+            '**03 ・ 🤝 Übergabe vereinbaren**\n' +
+            'Ein Trusted AFKer kümmert sich um deine Spawner.\n\n' +
+            '**04 ・ 💜 Faire Splits erhalten**\n' +
+            'Nach dem AFK-Service werden die Erträge fair aufgeteilt.'
         )
-        .addSeparatorComponents(
-            new SeparatorBuilder().setDivider(true)
+    )
+    .addSeparatorComponents(
+        new SeparatorBuilder().setDivider(true)
+    )
+    .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+            '### ❓ Noch Fragen?\n' +
+            'Bei Fragen oder Problemen kannst du dich jederzeit an unser Team wenden.\n\n' +
+            '*Vielen Dank für dein Vertrauen in TRADE! 💜*'
         )
-        .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(
-                'Wie es funktioniert:\n'
-            )
-        );
+    );
+
 
     const button = new ActionRowBuilder()
         .addComponents(
